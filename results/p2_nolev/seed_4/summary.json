@@ -1,0 +1,8 @@
+{
+  "experiment": "p2_nolev",
+  "seed": 4,
+  "best_episode": 29,
+  "best_val_portfolio_return": 0.15103469801315383,
+  "train_time_s": 81.95820593833923,
+  "updates": 217851
+}

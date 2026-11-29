@@ -1,0 +1,8 @@
+{
+  "experiment": "p2_extended",
+  "seed": 1,
+  "best_episode": 11,
+  "best_val_portfolio_return": 0.5756789687777084,
+  "train_time_s": 108.55941891670227,
+  "updates": 217851
+}

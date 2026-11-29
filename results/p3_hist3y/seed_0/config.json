@@ -1,0 +1,41 @@
+{
+  "name": "p3_hist3y",
+  "description": "norm_rscale + 3 ans d'historique (plus de r\u00e9gimes) ; 10 \u00e9pisodes et epsilon_decay 0.6 pour un nombre de transitions comparable (~248k vs 219k).",
+  "feature_set": "baseline",
+  "normalize": true,
+  "positions": [
+    -1,
+    0,
+    0.5,
+    1,
+    2
+  ],
+  "history_years": 3,
+  "agent": {
+    "lr": 0.0001,
+    "gamma": 0.99,
+    "batch_size": 64,
+    "buffer_size": 50000,
+    "target_update_freq": 250,
+    "hidden_sizes": [
+      64,
+      64
+    ],
+    "epsilon_start": 1.0,
+    "epsilon_min": 0.01,
+    "epsilon_decay": 0.6,
+    "double_dqn": false,
+    "loss": "mse",
+    "reward_scale": 100.0,
+    "grad_clip": null,
+    "weight_decay": 0.0,
+    "train_freq": 1,
+    "learning_starts": 1000
+  },
+  "train": {
+    "episodes": 10,
+    "max_episode_duration": "max",
+    "eval_every": 1,
+    "turnover_penalty": 0.0
+  }
+}

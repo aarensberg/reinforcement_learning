@@ -1,0 +1,8 @@
+{
+  "experiment": "norm_rscale",
+  "seed": 2,
+  "best_episode": 2,
+  "best_val_portfolio_return": 0.2958773385577034,
+  "train_time_s": 70.21195697784424,
+  "updates": 217851
+}

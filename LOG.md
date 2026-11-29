@@ -1,0 +1,351 @@
+# Journal de bord du projet
+
+Entrées chronologiques. Chaque entrée : date, décision/constat, alternatives, justification,
+fichiers, commandes, résultat observé.
+
+---
+
+## 2026-11-29 — E01 : Lecture des consignes et cadrage
+
+- **Constat** : sources lues — `PROJECT_INSTRUCTIONS.md`, cellule 2 (index 1) et cellules de code de
+  `Project_Instruction.ipynb`, `README.md` (vide), `pyproject.toml`, `.gitignore`, `.python-version`,
+  arborescence `course_materials/` (Sessions 1-7 : Q-learning, DQN/DDQN, REINFORCE, A2C, PPO,
+  Offline RL, RLHF).
+- **Exigences extraites (à respecter strictement)** :
+  1. Implémenter 1 ou 2 algorithmes DRL du cours, entraîner un agent baseline, justifier le choix.
+  2. Analyser les résultats initiaux (comportement d'entraînement, performance).
+  3. Optimiser à partir des observations (hyperparamètres, architecture, features, récompense,
+     procédure) ; comparer à la baseline ; expliquer succès et échecs.
+  4. Livrables : code (scripts/notebooks : algorithme, entraînement, expériences, évaluation) et
+     `evaluation_results.csv` produit par la fonction `evaluate_agent` fournie ; présentation ≤ 10 min.
+  5. Environnement : Gym Trading Env (`gym-trading-env==0.3.5`), BTC/USDT 1h Binance.
+  6. Période d'évaluation fixe : 2026-08-17 00:00 UTC → 2026-09-17 00:00 UTC (exclusif).
+     Entraînement uniquement sur données antérieures, sans chevauchement.
+  7. L'agent expose `choose_action_eval(state)` appelé par `evaluate_agent`.
+  8. Données : téléchargement via l'API publique Binance, 7 jours de warm-up avant l'entraînement,
+     validation de chaque bougie horaire, cache daté ; features causales.
+  9. Paramètres d'environnement : `trading_fees=0.01/100`, `borrow_interest_rate=0.0003/100`,
+     `POSITIONS=[-1, 0, 0.5, 1, 2]` (modifiable), récompense par défaut log-rendement (modifiable).
+- **Décision** : Python 3.12 (le notebook impose « Use Python 3.12 » et des versions épinglées,
+  dont `numpy==2.2.6` qui n'a pas de roue pour 3.14). Les consignes priment sur `.python-version`
+  (3.14) et `requires-python>=3.14` générés par `uv init` → passage à 3.12 sans réinitialiser.
+- **Alternatives** : garder 3.14 et relâcher les versions épinglées (rejeté : écart aux consignes).
+- **Commandes** : `uv --version` (0.13.7), `uv python list` (3.12.16 disponible),
+  `curl https://data-api.binance.vision/api/v3/klines?...` (API accessible, données d'août 2026
+  disponibles), CPU Apple M2 Pro, 10 cœurs.
+
+## 2026-11-29 — E02 : Environnement uv et dépendances
+
+- **Décision** : `.python-version` → 3.12, `requires-python = ">=3.12,<3.13"`, dépendances épinglées du
+  notebook (`gym-trading-env==0.3.5`, `gymnasium==1.2.1`, `numpy==2.2.6`, `pandas==2.3.3`,
+  `matplotlib==3.10.7`, `certifi==2025.10.5`, `pyecharts==2.0.9`) + `torch` (réseaux du cours, TD2-TD6
+  en PyTorch). Dev : `pytest`, `ruff`.
+- **Alternatives** : Stable-Baselines3 (rejeté : le projet note l'implémentation de l'algorithme ;
+  on implémente DQN soi-même comme au TD3) ; TensorFlow (rejeté : cours en PyTorch).
+- **Commandes** : `uv add "gym-trading-env==0.3.5" ... torch` ; `uv add --dev pytest ruff`.
+- **Résultat** : installation OK (torch 2.15.0, CPU arm64).
+- **Fichiers** : `pyproject.toml`, `uv.lock`, `.python-version`.
+
+## 2026-11-29 — E03 : Lecture du code de gym-trading-env et pièges identifiés
+
+- **Constats** (source `gym_trading_env/environments.py`) :
+  1. `import gym_trading_env` exécute `warnings.filterwarnings("error")` : tout avertissement
+     (pandas, torch) devient une exception dans le processus. → `env.py` restaure les filtres.
+  2. `reset()` tire la position initiale (`initial_position='random'`) et le point de départ des
+     épisodes courts avec le générateur **global** `np.random` → seeds via `np.random.seed`.
+  3. L'observation renvoyée est une **vue** sur `self._obs_array`, dont les 2 features dynamiques
+     (dernière position, position réelle) sont réécrites aux épisodes suivants. Stocker la référence
+     dans le replay buffer (comme `deque.append(state)` dans le TD3) corromprait les transitions.
+     → `ReplayBuffer` NumPy qui copie (test `test_replay_buffer_copies_observations`).
+  4. L'action au pas t est exécutée au prix de clôture de la bougie t et récompensée par
+     `log(V_{t+1}/V_t)` : les features de la bougie t (déjà close) sont causales.
+  5. `gym.make("TradingEnv")` ne pose aucun wrapper (`disable_env_checker`, `order_enforce=False`) :
+     `env.get_metrics()` de `evaluate_agent` fonctionne directement. ~11 µs/pas.
+- **Commande** : test fumée `gym.make(...)` sur données synthétiques (2000 pas aléatoires).
+
+## 2026-11-29 — E04 : Choix de l'algorithme et du protocole
+
+- **Algorithme** : DQN (Session 2, TD3) avec replay buffer et réseau cible ; variante Double DQN
+  (bonus du TD3) testée comme amélioration.
+- **Justification** : espace d'actions **discret** (indices de positions) → méthode fondée sur la
+  valeur naturelle ; off-policy + replay = efficacité en échantillons sur un historique fixe
+  (~7 300 h d'entraînement rejouées) ; la récompense est dense (log-rendement horaire).
+  Alternatives : REINFORCE (variance trop forte sur des épisodes de 7 300 pas, retour bruité),
+  A2C/PPO (on-policy, moins efficaces en échantillons sur un historique unique ; possibles mais
+  un seul algorithme bien analysé est préférable dans le budget).
+- **Découpage temporel** (aucune fuite) :
+  - entraînement 2025-08-17 → 2026-06-17 (7 296 h ; 1 an avant le test comme dans le notebook,
+    moins la validation) ;
+  - validation 2026-06-17 → 2026-08-17 (1 464 h) : sélection des checkpoints et des configurations ;
+  - test 2026-08-17 → 2026-09-17 (744 h, imposé) : **utilisé uniquement à la fin**, après le choix
+    de la configuration finale. Aucune décision ne s'appuie sur le test.
+  - Features calculées sur la série complète (fenêtres causales ≤ 168 h, warm-up de 7 jours) ;
+    normalisation éventuelle ajustée sur le train seul.
+- **Protocole** : 5 seeds par configuration (0-4) ; validation gloutonne après chaque épisode avec
+  position initiale 0 (déterministe) ; le checkpoint au meilleur rendement de validation est
+  conservé (`best.pt`). Métriques : rendement du checkpoint retenu (biaisé à la hausse par la
+  sélection) et `val_tail_return` = moyenne des rendements de validation des 10 derniers épisodes
+  (stabilité de la politique, non biaisée par la sélection).
+- **Budget** : 30 épisodes complets (~219k transitions, 1 mise à jour/transition) ; ~70 s par run
+  sur 1 thread CPU, 5 à 10 runs en parallèle (processus `spawn`, `torch.set_num_threads(1)`).
+- **Adaptation du cours** : décroissance d'epsilon multiplicative par épisode comme au TD3, mais
+  0.85 au lieu de 0.99 car 30 épisodes très longs (0.99^30 = 0.74 laisserait 74 % d'exploration).
+- **Fichiers** : `src/reinforcement_learning/{config,data,features,env,agent,train,evaluation,experiments,cli}.py`.
+- **Commandes** : `uv run reinforcement-learning data` → 9 672 bougies validées ;
+  train 7 296 / validation 1 464 / test 744, aucune heure manquante. Test fumée 2 épisodes OK.
+- **Erreur corrigée** : `action_space.n` est un `np.int64` non sérialisable en JSON → cast `int`.
+
+## 2026-11-29 — E05 : Baseline (DQN du TD3, features du notebook)
+
+- **Commande** : `uv run reinforcement-learning train baseline` (5 seeds, ~70 s/run).
+- **Résultats (validation, moyenne ± écart-type sur 5 seeds)** :
+  checkpoint retenu +10.8 % ± 4.6 ; `val_tail_return` **−5.7 % ± 3.7** ; Sharpe 1.71 ;
+  références validation : buy & hold −4.3 %, short constant +4.3 %, cash 0 %, aléatoire −18.2 %.
+- **Analyse** :
+  1. Perte ~1e-5 et Q moyen ≈ 0.19 → 0.08 alors que les récompenses sont de l'ordre de ±0.005 :
+     les valeurs Q sont dominées par le biais d'initialisation, les écarts entre actions (seuls
+     utiles) sont minuscules → apprentissage très lent du classement des actions.
+  2. Entrées mal conditionnées : `feature_open/high/low` ≈ 1.000 ± 0.003, `feature_close` ~1e-3,
+     tandis que les features de position valent −1 à 2 → le réseau voit surtout sa position.
+  3. Politique instable : rendement de validation qui oscille de ±10 % d'un épisode à l'autre,
+     répartition des positions qui change radicalement ; 300-500 trades sur 1 464 h.
+  4. Les meilleurs checkpoints sont souvent précoces (épisodes 1, 4, 5) : la sélection capture du
+     bruit, d'où l'intérêt de `val_tail_return`.
+- **Hypothèses d'amélioration** : (a) normaliser les entrées (z-score train) ; (b) mettre la
+  récompense à l'échelle (×100 = log-rendement en %) pour que le signal domine le biais des Q.
+
+## 2026-11-29 — E06 : Phase 1 — échelle des entrées et des cibles
+
+- **Expériences** (une modification à la fois, 5 seeds) : `norm`, `rscale`, `norm_rscale`.
+- **Commande** : `uv run reinforcement-learning train norm rscale norm_rscale --jobs 10` puis
+  `uv run reinforcement-learning report baseline norm rscale norm_rscale`.
+- **Résultats validation** (checkpoint retenu / tail 10 derniers épisodes / trades) :
+
+  | exp. | checkpoint | tail | Sharpe | trades |
+  |---|---|---|---|---|
+  | baseline | +10.8 % ± 4.6 | −5.7 % ± 3.7 | 1.71 | 392 |
+  | norm | +19.2 % ± 8.7 | −11.8 % ± 6.0 | 2.25 | 695 |
+  | rscale | +12.2 % ± 6.0 | −1.2 % ± 1.3 | 1.96 | 65 |
+  | norm_rscale | **+26.6 % ± 11.7** | **+4.3 % ± 9.9** | 3.14 | 636 |
+
+- **Interprétation** : la normalisation seule rend la politique plus réactive (plus de trades) mais
+  pas meilleure en fin d'entraînement ; l'échelle de récompense seule stabilise (65 trades) ; les
+  deux ensemble donnent la meilleure validation sur les deux critères → **retenu** comme nouvelle
+  référence (`norm_rscale`). Écart-type élevé : différences à confirmer.
+
+## 2026-11-29 — E07 : Phase 2 — variantes à partir de norm_rscale
+
+- **Expériences** : `p2_ddqn` (Double DQN), `p2_huber` (perte de Huber), `p2_extended` (17 features :
+  rendements 6/24/72/168 h, volatilité 24/168 h, écart aux moyennes mobiles, RSI 14, position dans
+  le range 24 h, heure sin/cos), `p2_gamma90` (γ = 0.9), `p2_nolev` (positions [−1, 0, 1]).
+- **Erreur rencontrée** : `EOFError: Ran out of input` dans 2 runs sur 25 — `load_market_data`
+  réécrivait le cache pickle à chaque lecture pendant que d'autres processus le lisaient.
+  **Correction** : lecture seule si le cache existe, écriture atomique (`os.replace`) après
+  téléchargement. Runs manquants relancés (`--seeds 3` / `--seeds 2`).
+- **Résultats validation** :
+
+  | exp. | checkpoint | tail | Sharpe | max DD | trades |
+  |---|---|---|---|---|---|
+  | norm_rscale | +26.6 % ± 11.7 | +4.3 % ± 9.9 | 3.14 | −13.0 % | 636 |
+  | p2_ddqn | +29.5 % ± 11.0 | −1.9 % ± 5.2 | 3.31 | −12.3 % | 609 |
+  | p2_huber | +23.2 % ± 9.9 | −3.4 % ± 7.2 | 2.86 | −14.3 % | 673 |
+  | p2_extended | +27.2 % ± 20.6 | +4.6 % ± 20.9 | 2.89 | −13.2 % | 628 |
+  | p2_gamma90 | +29.1 % ± 8.3 | −0.9 % ± 9.9 | 3.30 | −11.9 % | 707 |
+  | p2_nolev | +20.0 % ± 7.7 | +1.7 % ± 8.3 | 3.30 | **−7.6 %** | 582 |
+
+- **Interprétation** : aucune variante ne se détache au-delà du bruit inter-seeds (erreur standard
+  ≈ 4-5 points). DDQN et γ=0.9 améliorent légèrement le checkpoint retenu mais pas la stabilité ;
+  Huber n'apporte rien (les rendements ×100 sont déjà d'ordre 1) ; les features étendues doublent la
+  variance ; sans levier, le drawdown est presque divisé par deux pour un Sharpe identique.
+
+## 2026-11-29 — E08 : Diagnostic du surapprentissage et de la rotation
+
+- **Constat** (historiques d'entraînement, moyenne des seeds) : avec ε ≈ 0.01, le rendement
+  d'entraînement atteint ×114 (`norm_rscale`, épisode 30), ×162 (`p2_ddqn`), ×1 425
+  (`p2_extended`) alors que le marché fait −44 % sur la même période et que la validation reste
+  proche de 0. L'agent **mémorise** la période d'entraînement (30 passages sur les mêmes 7 296 h) ;
+  plus de features = plus de mémorisation. Les politiques tradent ~600 fois en 1 464 h ; l'agent
+  aléatoire (1 174 trades) perd 14 points face au marché en frais → la rotation coûte cher.
+- **Hypothèses (phase 3)** : (a) plus de données / de régimes de marché (3 ans d'historique) ;
+  (b) pénalité de rotation dans la récompense d'apprentissage ; (c) capacité réduite + weight decay.
+- **Erreur rencontrée** : timeout de lecture SSL lors du téléchargement de 3 ans de données →
+  ajout de 5 tentatives avec backoff exponentiel (`_fetch_json`). Relance OK : 27 216 bougies
+  validées (train 3 ans = 24 840 h).
+
+## 2026-11-29 — E09 : Tests et lint
+
+- **Fichiers** : `tests/conftest.py` (marché synthétique sur la plage exacte, sans réseau),
+  `tests/test_data.py`, `test_features.py` (formules du notebook, causalité en modifiant le futur,
+  scaler ajusté sur le train), `test_env.py` (paramètres imposés, dimensions obs/actions, durée des
+  épisodes, filtres d'avertissements), `test_agent.py` (buffer, seeds, glouton, epsilon, cibles DQN
+  vs Double DQN calculées à la main, synchronisation de la cible, sauvegarde), `test_train_eval.py`
+  (reproductibilité bit à bit d'un entraînement, CSV de soumission, buy & hold = marché,
+  `evaluate_agent` identique à la cellule du notebook).
+- **Erreurs corrigées** : deux attentes de test fausses (17 features et non 16 ; comparaison
+  flottante de `0.0003/100`) — corrigées dans les tests, pas dans le code.
+- **Ruff** : 176 erreurs initiales dont la majorité dans `course_materials/` et le notebook de
+  consignes (non modifiables) → `extend-exclude` ; `line-length = 120` ; `evaluate_agent` (copie
+  conforme) exemptée de E501/RUF059 ; autres corrections dans le code.
+- **Commandes** : `uv run pytest` → 35 passed ; `uv run ruff check .` → All checks passed.
+
+## 2026-11-29 — E10 : Règle de sélection finale (fixée avant de voir la phase 3)
+
+- **Décision** : la configuration finale est celle dont la moyenne sur 5 seeds de
+  `val_tail_return` est la plus élevée ; à moins d'une erreur standard d'écart, on préfère la
+  configuration au plus faible drawdown de validation puis la plus simple. L'agent soumis est le
+  seed de cette configuration dont le checkpoint a le meilleur rendement de validation.
+  Le test n'est évalué qu'**après** ce choix, pour toutes les configurations (rapport
+  `--with-test`), uniquement à des fins de comparaison a posteriori avec la baseline.
+- **Justification** : le rendement du meilleur checkpoint est un maximum sur 30 évaluations
+  bruitées (biais de sélection) ; la moyenne de fin d'entraînement mesure si l'apprentissage
+  converge vers de bonnes politiques de façon reproductible.
+
+## 2026-11-29 — E11 : Phase 3 — généralisation et rotation
+
+- **Expériences** (à partir de `norm_rscale`, 5 seeds) : `p3_hist3y` (3 ans d'historique,
+  10 épisodes, ε-decay 0.6 → ~248k transitions, budget comparable), `p3_turnover` (pénalité
+  0.05 % × |Δposition| retranchée à la récompense d'apprentissage uniquement), `p3_small_l2`
+  (MLP 32×32 + AdamW weight decay 0.01).
+- **Ajouts de code** : `TrainConfig.turnover_penalty` + `shaped_reward` (train.py),
+  `AgentConfig.weight_decay` (AdamW).
+- **Commande** : `uv run reinforcement-learning train p3_hist3y p3_turnover p3_small_l2 --jobs 10`.
+- **Résultats validation** :
+
+  | exp. | checkpoint | tail | Sharpe | max DD | trades | rendement train final |
+  |---|---|---|---|---|---|---|
+  | norm_rscale | +26.6 % ± 11.7 | +4.3 % ± 9.9 | 3.14 | −13.0 % | 636 | ×114 |
+  | p3_hist3y | +3.4 % ± 13.8 | **−16.9 % ± 2.2** | 0.14 | −19.5 % | 555 | ×816 |
+  | p3_turnover | **+37.7 % ± 7.8** | +4.8 % ± 13.2 | **4.59** | −10.2 % | **179** | ×68 |
+  | p3_small_l2 | +20.3 % ± 7.8 | −1.1 % ± 5.1 | 2.57 | −9.7 % | 532 | ×19 |
+
+- **Interprétation** :
+  - **Pénalité de rotation : succès.** Trades ÷3.5, meilleur checkpoint +11 points, Sharpe
+    +1.45, drawdown réduit ; le tail moyen est inchangé (variance toujours forte).
+  - **3 ans d'historique : échec net, expliqué.** Rendements BTC : 2023-08→2024-08 +108 %,
+    2024-08→2025-08 +98 %, 2025-08→2026-06 −45 %, validation −1.8 % (clôtures). Entraîné
+    majoritairement sur un marché haussier, l'agent passe 45 % du temps à levier 2 en validation
+    (contre 15 % pour `norm_rscale`) → pertes. Plus de données n'aide pas si le régime diffère :
+    la non-stationnarité domine.
+  - **Capacité réduite + L2 : demi-succès.** La mémorisation chute (×19 au lieu de ×114) et le
+    drawdown baisse, mais la validation ne s'améliore pas → le surapprentissage n'est pas la seule
+    limite : le signal prédictif des features horaires est faible.
+- **Constat de biais** : les meilleures politiques sont surtout **courtes** en validation
+  (`p3_turnover` : 80 % du temps à −1), biais appris sur une année d'entraînement baissière
+  (−45 %). Une partie du gain de validation vient de ce biais directionnel (short constant :
+  +4.3 %) ; c'est un risque si le régime change sur le test. Limite documentée, non corrigeable
+  sans regarder le test.
+- **Phase 4** : intensité de la pénalité (0.02 %, 0.10 %) et combinaisons avec positions sans levier
+  (drawdown réduit en phase 2) et Double DQN.
+
+## 2026-11-29 — E12 : Phase 4 — autour de la pénalité de rotation
+
+- **Expériences** (5 seeds) : `p4_turn02` (0.02 %), `p4_turn10` (0.10 %), `p4_turn_nolev`
+  (0.05 % + positions [−1, 0, 1]), `p4_turn_ddqn` (0.05 % + Double DQN).
+- **Commande** : `uv run reinforcement-learning train p4_turn02 p4_turn10 p4_turn_nolev p4_turn_ddqn --jobs 10`.
+- **Résultats validation** :
+
+  | exp. | checkpoint | tail | Sharpe | max DD | trades | temps à −1 |
+  |---|---|---|---|---|---|---|
+  | p3_turnover (0.05 %) | +37.7 % ± 7.8 | +4.8 % ± 13.2 | 4.59 | −10.2 % | 179 | 80 % |
+  | p4_turn02 (0.02 %) | +28.9 % ± 6.8 | +0.4 % ± 4.2 | 3.29 | −12.0 % | 322 | 51 % |
+  | p4_turn10 (0.10 %) | +30.0 % ± 4.9 | **+10.0 % ± 3.5** | 4.19 | −9.0 % | 68 | 90 % |
+  | p4_turn_nolev | +25.7 % ± 6.2 | +3.6 % ± 5.2 | 4.39 | −8.3 % | 127 | 67 % |
+  | p4_turn_ddqn | +32.1 % ± 10.7 | +7.6 % ± 7.2 | 4.29 | **−7.7 %** | 221 | 75 % |
+
+- **Interprétation** : relation monotone pénalité → tail (0.02 % : +0.4 ; 0.05 % : +4.8 ;
+  0.10 % : +10.0) et pénalité → dispersion entre seeds réduite (σ 3.5 au lieu de 13.2). DDQN
+  réduit le drawdown et améliore le tail par rapport à 0.05 % seul (+7.6 vs +4.8) : la
+  surestimation des Q (maximisation sur des cibles bruitées) a un effet mesurable une fois la
+  rotation maîtrisée. Supprimer le levier réduit le drawdown mais aussi le rendement.
+- **Suite (phase 5)** : prolonger la tendance (0.20 %), combiner 0.10 % + DDQN, et **confirmer**
+  le meilleur candidat (`p4_turn10`) et la baseline sur 5 seeds supplémentaires (5-9) pour
+  limiter le risque de sélection sur bruit (comparaisons multiples sur la validation).
+
+## 2026-11-29 — E13 : Phase 5, confirmation multi-seeds et choix final (avant tout accès au test)
+
+- **Expériences** : `p5_turn20` (pénalité 0.20 %), `p5_turn10_ddqn` (0.10 % + Double DQN) ;
+  seeds de confirmation 5-9 pour `baseline`, `p4_turn10` et `p5_turn10_ddqn`.
+- **Commandes** : `uv run reinforcement-learning train p5_turn20 p5_turn10_ddqn --jobs 10` ;
+  `uv run reinforcement-learning train p4_turn10 baseline --seeds 5 6 7 8 9 --jobs 10` ;
+  `uv run reinforcement-learning train p5_turn10_ddqn --seeds 5 6 7 8 9 --jobs 5`.
+- **Résultats validation** :
+
+  | exp. | seeds | checkpoint | tail | Sharpe | max DD | trades |
+  |---|---|---|---|---|---|---|
+  | baseline | 10 | +10.1 % ± 6.8 | −7.2 % ± 4.0 | 1.58 | −10.0 % | 217 |
+  | p4_turn10 | 10 | +34.7 % ± 8.6 | +11.7 % ± 4.8 | 4.67 | **−7.9 %** | 85 |
+  | p5_turn10_ddqn | 10 | +36.1 % ± 8.1 | **+13.3 % ± 7.3** | 4.66 | −8.6 % | 76 |
+  | p5_turn20 | 5 | +27.9 % ± 5.8 | +11.3 % ± 8.9 | 3.65 | −9.8 % | 22 |
+
+- **Confirmation** : `p4_turn10` sur les seeds 5-9 seuls : tail +13.5 % (vs +10.0 % sur 0-4) → le
+  gain n'était pas un artefact des 5 premiers seeds. Baseline seeds 5-9 : −8.6 % (vs −5.7 %).
+- **Saturation** : 0.20 % ne fait pas mieux que 0.10 % (22 trades, l'agent devient trop inerte) ;
+  la relation pénalité → validation atteint un plateau entre 0.10 % et 0.20 %.
+- **Application de la règle E10** : meilleur tail = `p5_turn10_ddqn` (+13.3 %) mais l'écart avec
+  `p4_turn10` (1.5 point) est inférieur à l'erreur standard du meneur (7.3/√10 = 2.3) → départage
+  par le drawdown de validation (−7.9 % < −8.6 %) puis la simplicité → **configuration finale :
+  `p4_turn10`** (DQN, features du notebook normalisées, récompense ×100, pénalité de rotation
+  0.10 %, positions [−1, 0, 0.5, 1, 2]). Seed retenu = meilleur checkpoint de validation
+  (seed 7, +47.5 % en validation, épisode 22).
+- **Le test n'a encore été utilisé par aucune commande** (`report` sans `--with-test`).
+
+## 2026-11-29 — E14 : Évaluation officielle sur le test (après le choix final)
+
+- **Commande** : `uv run reinforcement-learning final p4_turn10` → `evaluate_agent` (fonction du
+  notebook, 10 épisodes, `render=True`, position initiale aléatoire, `np.random.seed(0)`) sur
+  l'environnement de test aux paramètres imposés. Modèle copié dans `models/final/`.
+- **Résultat** (`eval/evaluation_results.csv`) : rendement du portefeuille −9.4 % à −10.6 % selon
+  la position initiale tirée (moyenne **−9.85 %**), marché **+21.12 %**, excès moyen **−30.97 %**,
+  743 pas par épisode. Courbe gloutonne (position initiale 0) : agent final −9.4 %, baseline
+  retenue par le même protocole (seed 5) −15.3 %, buy & hold +21.1 % (`results/figures/equity_test.png`).
+- **Pas de modification de la soumission après lecture du test** : choisir une autre
+  configuration au vu du test serait une fuite d'information (sélection sur l'ensemble d'évaluation).
+
+## 2026-11-29 — E15 : Analyse a posteriori (test sur toutes les configurations)
+
+- **Commande** : `uv run reinforcement-learning report --with-test` → `results/summary_with_test.csv`,
+  `results/runs_with_test.csv`, `results/benchmarks_with_test.csv`, `results/figures/comparison_with_test.png`.
+- **Résultats test** (moyenne des seeds, checkpoint retenu en validation) : baseline −6.8 % ± 14.3
+  (10 seeds) ; `norm_rscale` −2.3 % ; `p3_turnover` −15.5 % ; `p4_turn10` −10.7 % ± 7.3
+  (10 seeds) ; `p5_turn10_ddqn` −15.1 % ; meilleures moyennes : `norm` +8.7 %, `p3_small_l2`
+  +4.7 %, `p2_ddqn` +2.3 %. Références test : buy & hold +21.1 %, levier 2 constant +42.2 %,
+  short constant −21.1 %, aléatoire +8.7 % (moyenne de 10).
+- **Constats** :
+  1. Le test est un **retournement haussier** (+21 % en un mois, la clôture passe de 64 488 à 78 338 USDT (+21.5 %) entre le 19 et le
+     21 août 23h) après une année d'entraînement baissière (−45 %) et une validation légèrement
+     baissière (−4.3 %). Les agents qui passent 80-90 % du temps à −1 perdent ce que gagne le marché.
+  2. Corrélation entre runs (n = 105) du rendement de validation et du rendement de test : −0.20
+     (−0.33 pour le tail de validation). Les « améliorations » de validation ont surtout renforcé
+     un **biais directionnel** appris sur le régime d'entraînement, que la validation (même
+     régime) récompensait et ne pouvait pas détecter.
+  3. La pénalité de rotation reste efficace sur ce qu'elle cible : 61 trades sur le test pour
+     `p4_turn10` contre 341 pour `norm_rscale` ; drawdown test comparable (−18 %).
+  4. Ce qui a marché sur le test (normalisation seule, réseau réduit + L2, DDQN) correspond à des
+     politiques moins engagées à la vente ; aucune configuration ne bat le buy & hold.
+- **Ce qui aurait pu être détecté sans le test** : la répartition des positions (E11 l'avait signalé)
+  et l'échec de `p3_hist3y` (biais inverse appris sur 2 ans haussiers) montraient déjà que l'agent
+  apprend surtout la tendance du régime d'entraînement.
+- **Améliorations proposées (non mises en œuvre, car leur sélection ne pourrait plus être faite sans
+  biais maintenant que le test est connu)** : validation *walk-forward* sur plusieurs fenêtres de
+  régimes différents (ex. une fenêtre haussière 2024 + la fenêtre récente) ; augmentation de
+  données par symétrie (séries de prix inversées pour neutraliser la tendance) ; récompense en
+  excès du marché ou pénalisée en exposition nette moyenne ; ré-entraînement sur train +
+  validation avant le test.
+
+## 2026-11-29 — E16 : Livrables, vérifications finales et commit
+
+- **Livrables** : code (`src/reinforcement_learning/`, CLI `reinforcement-learning`), tests (`tests/`),
+  `eval/evaluation_results.csv` + `eval/final_summary.json`, modèle final `models/final/`
+  (poids 23 Ko, config, scaler, historique), synthèses `results/*.csv`, historiques et configs de
+  chaque run `results/<exp>/seed_<n>/`, figures `results/figures/`, `README.md`,
+  `PRESENTATION.md` (trame de la présentation de 10 min), ce journal.
+- **Vérification de reproductibilité** : rechargement de `models/final/best.pt` + `scaler.json`
+  selon la procédure du README → `evaluate_agent` redonne exactement −9.849 % de rendement moyen.
+- **Commandes** : `uv run pytest` → 35 passed, code 0 ; `uv run ruff check .` → All checks passed,
+  code 0.
+- **Versionnement** : non versionnés (`.gitignore`) : `data/` (cache Binance re-téléchargeable),
+  `results/**/*.pt` (210 checkpoints intermédiaires, ~5 Mo), `eval/render_logs/` (pickles de rendu,
+  régénérés par `final`), `course_materials/` (23 Mo de supports de l'enseignant, non modifiés).
+  Le `.gitignore` global de l'utilisateur exclut `/docs/` → support de présentation placé à la
+  racine (`PRESENTATION.md`).
+- **Limites connues** : voir E15 et la section « Hypothèses, limites et pistes » du README.

@@ -1,0 +1,8 @@
+{
+  "experiment": "p5_turn10_ddqn",
+  "seed": 3,
+  "best_episode": 15,
+  "best_val_portfolio_return": 0.25043702937491874,
+  "train_time_s": 109.5111129283905,
+  "updates": 217851
+}

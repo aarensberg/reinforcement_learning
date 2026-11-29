@@ -1,0 +1,8 @@
+{
+  "experiment": "p2_ddqn",
+  "seed": 3,
+  "best_episode": 20,
+  "best_val_portfolio_return": 0.2994461970612996,
+  "train_time_s": 72.97204422950745,
+  "updates": 217851
+}

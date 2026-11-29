@@ -1,0 +1,8 @@
+{
+  "experiment": "p2_gamma90",
+  "seed": 4,
+  "best_episode": 28,
+  "best_val_portfolio_return": 0.31495841501468624,
+  "train_time_s": 100.87607097625732,
+  "updates": 217851
+}

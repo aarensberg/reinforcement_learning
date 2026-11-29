@@ -1,0 +1,8 @@
+{
+  "experiment": "p4_turn_nolev",
+  "seed": 3,
+  "best_episode": 2,
+  "best_val_portfolio_return": 0.17832094551339606,
+  "train_time_s": 106.1798357963562,
+  "updates": 217851
+}

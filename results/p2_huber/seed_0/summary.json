@@ -1,0 +1,8 @@
+{
+  "experiment": "p2_huber",
+  "seed": 0,
+  "best_episode": 19,
+  "best_val_portfolio_return": 0.14908078261572966,
+  "train_time_s": 103.76286888122559,
+  "updates": 217851
+}

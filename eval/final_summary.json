@@ -1,0 +1,10 @@
+{
+  "experiment": "p4_turn10",
+  "selected_run": "results/p4_turn10/seed_7",
+  "baseline_run": "results/baseline/seed_5",
+  "mean_portfolio_return": -0.09849,
+  "mean_market_return": 0.2112,
+  "mean_excess_return": -0.30969,
+  "final_curve_return": -0.09384637141782604,
+  "baseline_curve_return": -0.15252044573768397
+}

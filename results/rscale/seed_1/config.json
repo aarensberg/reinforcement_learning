@@ -1,0 +1,39 @@
+{
+  "name": "rscale",
+  "description": "Baseline + r\u00e9compense x100 (log-rendement en %).",
+  "feature_set": "baseline",
+  "normalize": false,
+  "positions": [
+    -1,
+    0,
+    0.5,
+    1,
+    2
+  ],
+  "history_years": 1,
+  "agent": {
+    "lr": 0.0001,
+    "gamma": 0.99,
+    "batch_size": 64,
+    "buffer_size": 50000,
+    "target_update_freq": 250,
+    "hidden_sizes": [
+      64,
+      64
+    ],
+    "epsilon_start": 1.0,
+    "epsilon_min": 0.01,
+    "epsilon_decay": 0.85,
+    "double_dqn": false,
+    "loss": "mse",
+    "reward_scale": 100.0,
+    "grad_clip": null,
+    "train_freq": 1,
+    "learning_starts": 1000
+  },
+  "train": {
+    "episodes": 30,
+    "max_episode_duration": "max",
+    "eval_every": 1
+  }
+}

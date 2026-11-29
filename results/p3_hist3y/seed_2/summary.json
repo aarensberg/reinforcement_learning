@@ -1,0 +1,8 @@
+{
+  "experiment": "p3_hist3y",
+  "seed": 2,
+  "best_episode": 10,
+  "best_val_portfolio_return": 0.0969422836105589,
+  "train_time_s": 120.45170092582703,
+  "updates": 247391
+}

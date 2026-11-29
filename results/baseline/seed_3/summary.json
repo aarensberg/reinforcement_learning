@@ -1,0 +1,8 @@
+{
+  "experiment": "baseline",
+  "seed": 3,
+  "best_episode": 15,
+  "best_val_portfolio_return": 0.08457592817916049,
+  "train_time_s": 69.16168022155762,
+  "updates": 217851
+}

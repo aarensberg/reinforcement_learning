@@ -1,0 +1,39 @@
+{
+  "name": "baseline",
+  "description": "DQN du TD3 (MLP 64x64, MSE, Adam 1e-4, gamma 0.99, buffer 50k, cible tous les 250 updates) ; features brutes du notebook ; positions [-1, 0, 0.5, 1, 2] ; r\u00e9compense log-rendement par d\u00e9faut ; \u00e9pisodes sur toute la p\u00e9riode d'entra\u00eenement.",
+  "feature_set": "baseline",
+  "normalize": false,
+  "positions": [
+    -1,
+    0,
+    0.5,
+    1,
+    2
+  ],
+  "history_years": 1,
+  "agent": {
+    "lr": 0.0001,
+    "gamma": 0.99,
+    "batch_size": 64,
+    "buffer_size": 50000,
+    "target_update_freq": 250,
+    "hidden_sizes": [
+      64,
+      64
+    ],
+    "epsilon_start": 1.0,
+    "epsilon_min": 0.01,
+    "epsilon_decay": 0.85,
+    "double_dqn": false,
+    "loss": "mse",
+    "reward_scale": 1.0,
+    "grad_clip": null,
+    "train_freq": 1,
+    "learning_starts": 1000
+  },
+  "train": {
+    "episodes": 30,
+    "max_episode_duration": "max",
+    "eval_every": 1
+  }
+}

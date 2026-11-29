@@ -1,0 +1,8 @@
+{
+  "experiment": "p4_turn02",
+  "seed": 0,
+  "best_episode": 23,
+  "best_val_portfolio_return": 0.30724043365881415,
+  "train_time_s": 116.00883293151855,
+  "updates": 217851
+}

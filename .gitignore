@@ -1,0 +1,23 @@
+# Python-generated files
+__pycache__/
+*.py[oc]
+build/
+dist/
+wheels/
+*.egg-info
+
+# Virtual environments
+.venv
+
+# Données de marché (re-téléchargeables via `reinforcement-learning data`)
+data/
+
+# Artefacts d'entraînement volumineux : seuls les fichiers texte (config, historiques, métriques)
+# et le modèle final sont versionnés
+results/**/*.pt
+eval/render_logs/
+.pytest_cache/
+.ruff_cache/
+
+# Supports de cours fournis par l'enseignant (23 Mo de PDF/notebooks, non modifiés, non versionnés)
+course_materials/

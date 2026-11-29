@@ -1,0 +1,47 @@
+[project]
+name = "reinforcement-learning"
+version = "0.1.0"
+description = "DQN / Double DQN agent for BTC/USDT hourly trading with Gym Trading Env"
+readme = "README.md"
+authors = [
+    { name = "aarensberg", email = "sandro.arens@icloud.com" }
+]
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "certifi==2025.10.5",
+    "gym-trading-env==0.3.5",
+    "gymnasium==1.2.1",
+    "matplotlib==3.10.7",
+    "numpy==2.2.6",
+    "pandas==2.3.3",
+    "pyecharts==2.0.9",
+    "torch>=2.15.0",
+]
+
+[project.scripts]
+reinforcement-learning = "reinforcement_learning:main"
+
+[build-system]
+requires = ["uv_build>=0.13.7,<0.14.0"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+    "ruff>=0.17.6",
+]
+
+[tool.ruff]
+line-length = 120
+# Fichiers fournis par l'enseignant, à ne pas modifier.
+extend-exclude = ["course_materials", "Project_Instruction.ipynb"]
+
+[tool.ruff.lint]
+extend-select = ["I", "B", "UP"]
+
+[tool.ruff.lint.per-file-ignores]
+# `evaluate_agent` est une copie conforme de la fonction fournie par les consignes.
+"src/reinforcement_learning/evaluation.py" = ["E501", "RUF059"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

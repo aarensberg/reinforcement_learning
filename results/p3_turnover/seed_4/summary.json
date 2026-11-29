@@ -1,0 +1,8 @@
+{
+  "experiment": "p3_turnover",
+  "seed": 4,
+  "best_episode": 10,
+  "best_val_portfolio_return": 0.3612317262514113,
+  "train_time_s": 108.5689971446991,
+  "updates": 217851
+}
