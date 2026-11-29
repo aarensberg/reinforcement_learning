@@ -25,11 +25,17 @@ Chiffres issus de `results/summary.csv`, `results/summary_with_test.csv`, `eval/
   DDQN à moins d'une erreur standard → règle pré-enregistrée : `p4_turn10`.
 
 ## 5. Résultat sur le test (1.5 min) — figure `results/figures/equity_test.png`
-- `evaluation_results.csv` : −9.85 % (marché +21.12 %, excès −30.97 %) ; baseline −15.3 %.
+- `evaluation_results.csv` : −9.85 % (marché +21.12 %, excès −30.97 %).
+- **Amélioration non validée sur le test** : moyenne 10 seeds −10.7 % ± 7.3 (final) vs −6.8 % ± 14.3 (baseline),
+  écart −4.0 points, IC 95 % [−13.5 ; +5.2]. Le −9.4 % vs −15.3 % (seed 7 vs seed 5) n'est qu'un tirage.
+- Robustesse (`eval/robustness_analysis.md`) : agent final short 80 % du temps ; contribution des shorts −15.5 % log ;
+  jours haussiers −19.8 % vs marché +32.6 % ; train ×14.7 (mémorisation) ; normalisation auditée sans fuite.
 - Retournement haussier (+21.5 % du 19 au 21 août) ; agent vendeur 80 % du temps, biais appris sur une année à −45 %.
 
 ## 6. Conclusions (1.5 min)
-- Ce qui a marché (en validation, confirmé sur 10 seeds) : conditionnement des entrées/cibles, pénalité de rotation.
+- Ce qui a marché **en validation uniquement** (confirmé sur 10 seeds, non confirmé sur le test) : conditionnement des
+  entrées/cibles, pénalité de rotation. Quatre causes distinctes : non-généralisation, biais positionnel, sensibilité au
+  régime, validation mono-régime.
 - Ce qui n'a pas marché : plus de features, plus d'historique d'un autre régime, Huber, γ plus court.
 - Leçon principale : validation dans le même régime que l'entraînement → corrélation validation/test négative (−0.20).
   Pistes : walk-forward multi-régimes, séries inversées, récompense en excès du marché, ré-entraînement train+val.

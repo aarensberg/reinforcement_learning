@@ -349,3 +349,76 @@ fichiers, commandes, résultat observé.
   Le `.gitignore` global de l'utilisateur exclut `/docs/` → support de présentation placé à la
   racine (`PRESENTATION.md`).
 - **Limites connues** : voir E15 et la section « Hypothèses, limites et pistes » du README.
+
+## 2026-11-30 — E17 : Analyse de robustesse a posteriori (aucune sélection, agent final inchangé)
+
+- **Objectif** : quantifier sur le test, sans rien choisir ni modifier, le comportement de la
+  baseline, de l'agent final et du buy & hold, et vérifier l'absence de fuite dans la normalisation.
+- **Définition de la baseline** : configuration `baseline` (DQN du TD3 : MLP 64×64, MSE, Adam 1e-4,
+  γ 0.99, batch 64, buffer 50k, cible toutes les 250 mises à jour, ε ×0.85/épisode jusqu'à 0.01 ;
+  5 features brutes du notebook sans normalisation ; positions [−1, 0, 0.5, 1, 2] ; récompense
+  log-rendement brute ; 30 épisodes), 10 seeds, checkpoint au meilleur rendement de validation.
+  Baseline de référence pour la comparaison 1 contre 1 : seed 5 (même règle que l'agent soumis).
+  Agent final : `p4_turn10` (10 seeds), agent soumis : seed 7.
+- **Fichiers** : `src/reinforcement_learning/robustness.py` (nouveau), commande CLI `robustness`,
+  `tests/test_robustness.py` (5 tests : décomposition additive long/short/flat, partition par
+  régime, fenêtre buy & hold, IC bootstrap, causalité de la normalisation sur données synthétiques),
+  sorties `eval/robustness_analysis.md`, `eval/robustness_metrics.csv`, `eval/robustness_regimes.csv`,
+  `eval/robustness_rally.csv`, `eval/robustness_normalization_audit.json`.
+- **Commandes** : `uv run reinforcement-learning robustness` (10 s) ; `uv run pytest` → 40 passed ;
+  `uv run ruff check .` → All checks passed.
+- **Erreurs corrigées dans l'analyse elle-même** : (1) le contrôle « scaler sauvegardé vs ré-estimé
+  sur le train » ré-estimait sur des features déjà normalisées (écart artificiel de 1.01) → ré-estimation
+  sur les features brutes, écart 0 ; (2) seeds affichés en flottants. 11 avertissements Ruff corrigés.
+- **Résultats test (moyenne ± écart-type sur 10 seeds, [IC 95 % bootstrap])** :
+
+  | | Baseline | Agent final p4_turn10 | Agent soumis (seed 7) | Buy & hold |
+  |---|---|---|---|---|
+  | Rendement | −6.8 ± 14.3 % [−14.7 ; +2.1] | −10.7 ± 7.3 % [−14.8 ; −6.2] | −9.4 % | +21.1 % |
+  | Sharpe | −1.6 ± 4.2 | −3.0 ± 2.2 | −2.48 | 5.41 |
+  | Drawdown max | −17.7 ± 9.3 % | −18.0 ± 6.2 % | −16.1 % | −7.7 % |
+  | Exposition nette | −0.4 ± 0.6 | −0.7 ± 0.1 | −0.69 | +1.00 |
+  | Temps long / short / flat | 25 / 66 / 10 % | 10 / 80 / 10 % | 7 / 83 / 10 % | 100 / 0 / 0 % |
+  | Trades | 102 ± 225 | 61 ± 20 | 61 | 0 |
+  | PnL/trade | −2.3 ± 8.4 $ | −2.2 ± 1.7 $ | −1.5 $ | n/a |
+  | Contribution short (log) | −13.8 ± 8.6 % | −15.5 ± 4.7 % | −17.1 % | 0 |
+  | Contribution long (log) | +5.8 ± 6.3 % | +4.0 ± 4.0 % | +7.4 % | +19.2 % |
+
+  Écart final − baseline : **−4.0 points** (IC 95 % [−13.5 ; +5.2], t de Welch −0.78).
+  **L'amélioration n'est pas validée sur le test** : la configuration finale sous-performe la
+  baseline en moyenne sur les seeds. La comparaison favorable seed 7 (−9.4 %) vs seed 5 (−15.3 %)
+  rapportée en E14 repose sur un tirage par configuration et ne constitue pas une validation.
+- **Distinction des causes** :
+  1. **Absence de généralisation** — rejouée sur sa propre période d'entraînement, la politique
+     finale fait +1 374 % ± 1 916 % (marché −44 %), contre +34.7 % en validation et −10.7 % sur le
+     test ; la baseline fait +7.3 % sur le train. L'agent final a mémorisé la période
+     d'entraînement : l'écart train → validation → test est la signature d'un surapprentissage,
+     indépendamment du sens du marché.
+  2. **Biais positionnel** — les 10 seeds de l'agent final sont à découvert 61 à 90 % du temps
+     sur le test (exposition nette −0.46 à −0.82) ; la baseline est bimodale (7 seeds à ≥ 54 %
+     short, seeds 6 et 8 long/flat à +18.9 % et +12.3 %). La pénalité de rotation et la sélection
+     sur validation ont **homogénéisé** le biais vendeur (écart-type d'exposition 0.1 contre 0.6) :
+     la variance baisse mais le biais commun reste. La contribution des shorts (−15.5 % log) explique
+     plus que la totalité de la perte (−11.6 % log) ; les longs rapportent +4.0 %.
+  3. **Sensibilité au régime** — sur les 9 jours haussiers du test (marché +32.6 % log) : agent
+     final −19.8 ± 9.3 %, baseline −13.9 ± 21.7 % ; sur les 7 jours baissiers (marché −15.2 %) :
+     agent final +9.2 ± 3.6 %, baseline +5.6 ± 10.2 % ; jours de range : ≈ 0. L'agent capte les
+     baisses et subit les hausses : sa performance est celle d'une exposition courte, pas d'une
+     capacité de timing. Hausse du 19 au 21 août (72 h, marché +19.1 % log) : agent final
+     −7.8 ± 8.5 %, dont −13.4 % dus aux shorts et +5.6 % aux longs (16 trades en moyenne : il se
+     retourne mais trop tard) ; ces 3 jours concentrent 67 % de sa perte totale. Agent soumis :
+     −8.0 % (shorts −15.5 %, longs +7.6 %).
+  4. **Limites de la validation** — une seule fenêtre de 2 mois (−4.3 %), de même sens que
+     l'entraînement (−44 %), récompense mécaniquement le biais vendeur (short constant +4.3 %) ;
+     le checkpoint retenu est un maximum sur 30 évaluations (biais de sélection) ; 18 configurations
+     comparées sur la même fenêtre ; corrélation validation/test négative sur 105 runs (−0.20).
+     La validation mesurait la cohérence avec le régime d'entraînement, pas la généralisation.
+- **Audit de la normalisation** (`eval/robustness_normalization_audit.json`) : scaler estimé sur
+  7 296 h (2025-08-17 → 2026-06-17 exclus) ; écart 0 avec un scaler estimé sans aucune donnée
+  postérieure au 2026-06-17 ; écart 0 du scaler et des features antérieures au test quand l'OHLCV du
+  test est multiplié par 1.5 ; pour les 744 heures du test, features normalisées recalculées avec
+  les seules données disponibles jusqu'à l'heure t identiques à celles de l'évaluation (écart 0).
+  **Aucune information future n'entre dans la normalisation ni dans les features du test.**
+- **Conséquence** : la soumission reste inchangée (pas de sélection sur le test). Le README et
+  `PRESENTATION.md` sont corrigés pour présenter l'optimisation comme validée **en validation
+  uniquement** et non confirmée sur le test.

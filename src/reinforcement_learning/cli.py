@@ -43,6 +43,12 @@ def _cmd_final(args: argparse.Namespace) -> None:
     final_evaluation(args.experiment, num_episodes=args.episodes, render=not args.no_render)
 
 
+def _cmd_robustness(_: argparse.Namespace) -> None:
+    from .robustness import build_robustness
+
+    build_robustness()
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="reinforcement-learning", description=__doc__)
     sub = parser.add_subparsers(dest="command", required=True)
@@ -71,6 +77,9 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--episodes", type=int, default=10)
     p.add_argument("--no-render", action="store_true")
     p.set_defaults(func=_cmd_final)
+
+    p = sub.add_parser("robustness", help="Analyse de robustesse a posteriori -> eval/robustness_analysis.md")
+    p.set_defaults(func=_cmd_robustness)
     return parser
 
 

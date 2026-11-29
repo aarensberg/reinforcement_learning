@@ -1,0 +1,12 @@
+{
+  "feature_set": "baseline",
+  "normalize": true,
+  "scaler_fit_rows": 7296,
+  "scaler_fit_period": "2025-08-17 00:00 -> 2026-06-17 00:00 (exclusive) UTC",
+  "saved_vs_refit_train_gap": 0.0,
+  "saved_vs_no_future_data_gap": 0.0,
+  "saved_vs_perturbed_test_gap": 0.0,
+  "pre_test_features_gap_when_test_perturbed": 0.0,
+  "test_hours_checked_prefix": 744,
+  "test_prefix_max_gap": 0.0
+}

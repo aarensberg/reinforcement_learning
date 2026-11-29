@@ -17,7 +17,7 @@ automatiquement par uv.
 
 ```bash
 uv sync                      # crée .venv avec les versions épinglées du notebook + torch
-uv run pytest                # 35 tests (données synthétiques, aucun accès réseau)
+uv run pytest                # 40 tests (données synthétiques, aucun accès réseau)
 uv run ruff check .
 ```
 
@@ -31,6 +31,7 @@ Toutes les commandes passent par `uv run reinforcement-learning <commande>` :
 | `list` | Liste les expériences du registre (`src/reinforcement_learning/experiments.py`) |
 | `train <exp...> [--seeds 0 1 2 3 4] [--jobs 5] [--episodes N]` | Entraîne chaque expérience sur chaque seed (processus parallèles) |
 | `report [<exp...>] [--with-test]` | Rejoue les checkpoints retenus, écrit les CSV de synthèse et les figures |
+| `robustness` | Analyse de robustesse a posteriori (aucune sélection) → `eval/robustness_analysis.md` |
 | `final <exp> [--episodes 10] [--no-render]` | Choisit le seed (meilleure validation), copie le modèle dans `models/final/`, produit `eval/evaluation_results.csv` |
 
 Reproduire l'intégralité des résultats (~25 min sur un M2 Pro 10 cœurs : 105 runs de 70 à 110 s, 10 en parallèle) :
@@ -46,6 +47,7 @@ uv run reinforcement-learning train baseline p4_turn10 p5_turn10_ddqn --seeds 5 
 uv run reinforcement-learning report                 # validation uniquement (sélection)
 uv run reinforcement-learning final p4_turn10        # livrable eval/evaluation_results.csv
 uv run reinforcement-learning report --with-test     # analyse a posteriori
+uv run reinforcement-learning robustness             # eval/robustness_analysis.md
 ```
 
 Visualiser les épisodes d'évaluation (après `final`, logs dans `eval/render_logs/`) :
@@ -73,12 +75,13 @@ src/reinforcement_learning/
   evaluation.py   evaluate_agent (copie conforme), métriques (Sharpe, drawdown, trades), références
   experiments.py  registre des 18 configurations (ablation un changement à la fois)
   report.py       synthèse multi-seeds, figures, évaluation finale officielle
+  robustness.py   analyse de robustesse a posteriori (expositions, régimes, audit de normalisation)
   cli.py          interface en ligne de commande
-tests/            35 tests pytest
+tests/            40 tests pytest
 results/<exp>/seed_<n>/   config.json, history.csv, summary.json, scaler.json (*.pt non versionnés)
 results/*.csv, results/figures/   synthèses et figures
 models/final/     modèle soumis (poids 23 Ko, config, scaler, historique)
-eval/             evaluation_results.csv (livrable), final_summary.json
+eval/             evaluation_results.csv (livrable), final_summary.json, robustness_analysis.md (+ CSV/JSON)
 LOG.md            journal de bord
 ```
 
@@ -109,7 +112,7 @@ torch) : un entraînement est reproductible bit à bit (test dédié).
 
 ## Résultats
 
-### Optimisation (validation, moyenne ± écart-type sur les seeds)
+### Optimisation (validation uniquement, moyenne ± écart-type sur les seeds)
 
 | Étape | Changement | Checkpoint | Tail | Sharpe | Trades |
 |---|---|---|---|---|---|
@@ -136,7 +139,17 @@ Diagnostics clés qui ont guidé les changements :
 ### Évaluation sur la période imposée (2026-08-17 → 2026-09-17)
 
 `eval/evaluation_results.csv` (agent `p4_turn10`, seed 7) : rendement moyen **−9.85 %** sur
-10 épisodes, marché **+21.12 %**, excès **−30.97 %**. Baseline (même protocole) : −15.3 %.
+10 épisodes, marché **+21.12 %**, excès **−30.97 %**.
+
+**L'amélioration obtenue en validation n'est pas validée sur le test.** En moyenne sur 10 seeds
+(checkpoints choisis en validation), la configuration finale fait **−10.7 % ± 7.3** contre
+**−6.8 % ± 14.3** pour la baseline (écart −4.0 points, IC 95 % bootstrap [−13.5 ; +5.2]). La
+comparaison agent soumis (−9.4 %) vs baseline retenue par la même règle (seed 5, −15.3 %) repose
+sur un seul tirage par configuration et ne vaut pas validation. Détails :
+[`eval/robustness_analysis.md`](eval/robustness_analysis.md) — définition exacte de la baseline,
+métriques par seed, exposition et temps long/short/flat, PnL par trade, performance par régime
+journalier, contribution des shorts (−15.5 % log pour l'agent final, plus que sa perte totale),
+hausse du 19 au 21 août (67 % de la perte), audit de normalisation (aucune information future).
 
 ![Capital sur le test](results/figures/equity_test.png)
 
