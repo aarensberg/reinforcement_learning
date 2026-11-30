@@ -526,3 +526,58 @@ fichiers, commandes, résultat observé.
 - **Correctif de figures** : le graphe de dépendance au régime traçait les 4 premières
   configurations de la liste (et non les références + meilleures) et la légende du graphe des scores
   masquait les courbes → corrigés (`wf_report.py`) ; l'instantané de criblage garde les figures d'origine.
+
+## 2026-11-30 — E20 : Relecture indépendante n°1 et compléments pré-enregistrés (avant lecture des résultats à 10 seeds)
+
+- **Relecture** : agent indépendant (expert RL/trading, lecture seule). Verdict : aucune fuite ni
+  défaut d'implémentation (DQN/DDQN, terminaison, buffer, scaler par fold, scaler de déploiement,
+  folds secondaires antérieurs aux données de sélection vérifiés) ; 2 points bloquants, 9 majeurs,
+  6 mineurs. Liste complète et suites données ci-dessous et dans E21.
+- **Rectifications de E18/E19 (honnêteté)** :
+  - Horodatage : le commit de pré-enregistrement (82677b6, 01:12:19) est postérieur d'une minute aux
+    premiers checkpoints du criblage (01:11:07) mais antérieur au premier résultat de validation écrit
+    (01:12:53). « Avant tout run » doit se lire « avant tout résultat ».
+  - Constats de E19 trop forts : (a) « le biais short de E17 reflète le régime » vaut pour
+    `p4_turn10` (corrélation exposition nette / tendance de la fenêtre d'entraînement r = +0.91) mais
+    pas pour la baseline (r = +0.27) : longue dans 9 folds sur 10, même après une année à −62 % —
+    l'asymétrie du jeu de positions (3 actions longues pour 1 courte) est une explication probable ;
+    (b) « l'exploration plancher donne la pente la plus faible » : `w7` ne diffère de `w4` qu'à
+    partir de l'épisode 20 (ε = 0.85^19 = 0.046 < 0.05) ; aux épisodes 5-15 les résultats sont
+    identiques, et l'écart à l'épisode 20 (|ΔR| moyen 7.9 points) est du même ordre que la
+    dispersion entre seeds : **w7 vs w4 est un placebo qui mesure le plancher de bruit** ;
+    (c) l'effet du coût d'exposition sur le temps à plat est faible (+2-3 points à épisode égal).
+  - La sélection ne distingue pas les configurations au-delà du bruit : en rééchantillonnant les
+    folds, `w6` n'est premier que 42 % du temps ; les écarts appariés de R moyen (w6 − w4, w6 −
+    baseline, w6 − buy & hold) ont des IC 95 % contenant 0 ; **la stratégie cash (S = 0) a un score
+    supérieur à toutes les configurations** (meilleure −0.068). Le vrai résultat positif de la v2 est
+    la réduction de l'exposition directionnelle, pas un gain de rendement.
+  - Le candidat DDQN (`w5`) fait partie des mécanismes notés « ayant marché sur le test » en E15 ;
+    il n'est pas finaliste, mais ce lien aurait dû être signalé en E18.
+- **Compléments pré-enregistrés (règles fixées avant de lire les résultats à 10 seeds)** :
+  1. **Re-sélection** limitée aux 4 configurations portées à 10 seeds (`w6_expcost`, `w7_explore`,
+     `baseline`, `p4_turn10`) ; le code refuse de comparer des configurations n'ayant pas exactement
+     10 seeds. La décision (configuration, e*, nombre de seeds, commit) est figée dans
+     `results/walkforward/final_decision.json`, versionné ; l'agent final est lu dans ce fichier.
+  2. **Configurations de référence** : si une configuration n'a aucun e éligible (> 150 trades/mois
+     à tous les e), elle est exclue de la sélection ; pour les comparaisons, elle est déployée avec
+     30 épisodes (protocole v1). Une erreur est levée au lieu de renvoyer silencieusement e = 5.
+  3. **Folds secondaires** (2021-03 … 2022-03, jamais utilisés pour décider), évalués pour la
+     configuration finale, la baseline et `p4_turn10` (10 seeds, à leur e figé) et pour l'ensemble
+     final. Hypothèses (H) testées sur ces folds, résultat rapporté qu'il soit favorable ou non :
+     H1 |exposition nette moyenne| finale < baseline ; H2 |pente du rendement sur le marché| finale
+     < baseline ; H3 S(finale) > S(baseline) ; H4 R moyen de la finale > 0 (cash) ; H5 R moyen de la
+     finale > buy & hold. Chaque H est déclarée « confirmée » si l'inégalité tient sur les moyennes
+     **et** si l'IC 95 % bootstrap de l'écart (folds × seeds) exclut 0 ; sinon « non confirmée ».
+  4. **Ensemble** : l'objet soumis (moyenne des Q des 10 seeds) est évalué sur les folds de
+     sélection et secondaires avec les mêmes métriques avant toute évaluation sur le test.
+  5. **Règle de soumission** : le CSV v2 (ensemble final) **remplace** le CSV v1 quel que soit le
+     résultat sur le test ; la v1 est archivée (`eval/v1/`, `models/v1_final/`) et n'est pas
+     re-soumise même si elle fait mieux sur le test.
+  6. **Lecture du test** : toute comparaison v1 / v2 sur le test est déclarée **non probante** : les
+     mécanismes v2 ramènent l'exposition vers 0 ; sachant que le test monte (+19 % log) et que la v1
+     avait −0.7 d'exposition, une neutralisation « améliore » mécaniquement la v2 sans aucune
+     capacité de timing. Les folds secondaires sont le seul contrôle vierge.
+  7. **Diagnostics ajoutés (aucune décision)** : IC bootstrap du score S (folds × seeds) et
+     probabilité d'être premier ; régression de l'exposition nette par fold sur la tendance de la
+     fenêtre d'entraînement ; test de symétrie : rejouer chaque checkpoint sur le mois de validation
+     **miroir** (sans ré-entraînement) — une politique symétrique devrait inverser son exposition.
