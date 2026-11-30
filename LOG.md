@@ -699,8 +699,8 @@ fichiers, commandes, résultat observé.
   `np.random.seed(0)`) → `eval/evaluation_results.csv` ; analyse `eval/robustness_analysis.md`.
   Puis `wf-final --robustness-only` pour ajouter la figure `results/walkforward/figures/test_equity_v2.png`
   (même rejeu déterministe, chiffres inchangés).
-- **Livrable v2** (`eval/evaluation_results.csv`) : rendement moyen **+1.97 %** (de −1.90 % à
-  +4.39 % selon la position initiale tirée), marché +21.12 %, excès moyen −19.15 %. La dépendance à
+- **Livrable v2** (`eval/evaluation_results.csv`) : rendement moyen **+1.985 %** (de −1.90 % à
+  +4.39 % selon la position initiale tirée), marché +21.12 %, excès moyen −19.135 %. La dépendance à
   la position initiale (6 points d'écart) montre que la politique est très « collante » : la
   position courante (feature dynamique) pèse lourd dans la décision.
 - **Robustesse test** (rejeu glouton, position initiale 0 ; moyenne ± écart-type sur 10 seeds) :
@@ -714,7 +714,7 @@ fichiers, commandes, résultat observé.
      une année baissière, est pourtant longue (+0.6) : son biais suit des facteurs propres aux seeds
      (E22 : r = 0.47 seulement avec la tendance d'entraînement) et il s'est trouvé favorable sur ce
      mois haussier.
-  2. Le gain de la v2 par rapport à la v1 sur le test (+2.0 % contre −9.85 % pour le CSV) est
+  2. Le gain de la v2 par rapport à la v1 sur le test (+1.985 % contre −9.85 % pour le CSV) est
      **non probant** : la v2 neutralise l'exposition (+0.09) et la v1 était short (−0.7) dans un
      mois à +19 % (log) ; aucune capacité de timing n'est démontrée (test de symétrie, E22-E23).
   3. Ce qui est cohérent entre sélection, secondaire et test : la v2 réduit le biais directionnel
@@ -725,3 +725,16 @@ fichiers, commandes, résultat observé.
   (écart 0) ; features du test identiques à celles du pipeline v1 (écart 0).
 - **Soumission** : conformément à E20 (règle 5), le CSV v2 remplace le CSV v1 (archivé dans
   `eval/v1/`), indépendamment de ce résultat.
+
+## 2026-11-30 — E25 : Documentation v2 (README, PRESENTATION) et vérifications
+
+- **Fichiers** : `README.md` réécrit (deux protocoles, commandes v2 complètes et ordonnées, procédure
+  d'utilisation de l'ensemble dans le notebook, structure, méthode, résultats v1/v2/secondaire/test,
+  limites) ; `PRESENTATION.md` réécrit (trame 10 min v1 → v2 → secondaire → test → conclusions).
+- **Vérifications** : la procédure « notebook » du README (scaler du déploiement + positions
+  symétriques + `EnsembleAgent`) redonne exactement le rendement moyen du CSV (0.01985) ;
+  répartition des 10 mois de sélection : 2 haussiers, 3 baissiers, 5 neutres (seuil ±5 %, fichier
+  `selection_per_fold.csv`) ; 670 runs v2 (240 + 280 + 120 + 30) ; 55 tests ; 24 configurations.
+- **Erreur corrigée** : E24 indiquait un rendement moyen de +1.97 % et un excès de −19.15 % ; les
+  valeurs exactes du CSV sont +1.985 % et −19.135 % (corrigé dans E24).
+- **Commandes** : `uv run pytest` → 55 passed ; `uv run ruff check .` → All checks passed.
