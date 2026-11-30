@@ -21,3 +21,5 @@ eval/render_logs/
 
 # Supports de cours fournis par l'enseignant (23 Mo de PDF/notebooks, non modifiés, non versionnés)
 course_materials/
+# Métadonnées des checkpoints walk-forward (inutiles sans les poids .pt non versionnés)
+results/walkforward/**/ckpt_*.json

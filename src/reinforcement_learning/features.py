@@ -65,6 +65,18 @@ def add_features(df: pd.DataFrame, feature_set: str = "baseline") -> pd.DataFram
     return out.replace([np.inf, -np.inf], np.nan).dropna()
 
 
+def mirror_prices(raw: pd.DataFrame) -> pd.DataFrame:
+    """Série miroir P' = P0² / P : log-rendements opposés, volumes identiques, OHLC cohérents
+    (le plus haut miroir correspond au plus bas réel). Transformation point par point : causale."""
+    ref = float(raw["close"].iloc[0])
+    out = raw.copy()
+    out["open"] = ref**2 / raw["open"]
+    out["close"] = ref**2 / raw["close"]
+    out["high"] = ref**2 / raw["low"]
+    out["low"] = ref**2 / raw["high"]
+    return out
+
+
 def feature_columns(df: pd.DataFrame) -> list[str]:
     """Colonnes lues par TradingEnv comme observation (nom contenant « feature »)."""
     return [col for col in df.columns if "feature" in col]

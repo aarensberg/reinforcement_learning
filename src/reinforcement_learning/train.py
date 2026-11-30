@@ -61,46 +61,61 @@ def validation_start_position(positions) -> float:
     return 0 if 0 in positions else positions[0]
 
 
-def shaped_reward(reward: float, previous_position: float, new_position: float, penalty: float) -> float:
-    """Récompense d'apprentissage : log-rendement de l'env moins une pénalité de rotation."""
-    return reward - penalty * abs(new_position - previous_position)
+def shaped_reward(
+    reward: float,
+    previous_position: float,
+    new_position: float,
+    penalty: float,
+    exposure_penalty: float = 0.0,
+) -> float:
+    """Récompense d'apprentissage : log-rendement de l'env moins une pénalité de rotation
+    (|Δposition|) et un coût d'exposition (|position| tenue pendant l'heure)."""
+    return reward - penalty * abs(new_position - previous_position) - exposure_penalty * abs(new_position)
 
 
 def run_dir(name: str, seed: int, root: Path = RESULTS_DIR) -> Path:
     return root / name / f"seed_{seed}"
 
 
-def train_experiment(
+@dataclass
+class FitResult:
+    agent: DQNAgent
+    history: pd.DataFrame
+    best_episode: int
+    best_val: float
+    train_time_s: float
+
+
+def fit_agent(
     cfg: ExperimentConfig,
     seed: int,
-    out_dir: Path | None = None,
-    raw: pd.DataFrame | None = None,
+    train_frames: list[pd.DataFrame],
+    val_frame: pd.DataFrame | None,
+    out_dir: Path,
     verbose: bool = True,
-) -> dict:
-    """Entraîne un agent ; sauvegarde config, historique, meilleur modèle (validation) et dernier."""
-    out_dir = out_dir or run_dir(cfg.name, seed)
-    out_dir.mkdir(parents=True, exist_ok=True)
-    cfg.save(out_dir / "config.json")
+    save_best: bool = True,
+    label: str = "",
+) -> FitResult:
+    """Boucle DQN commune. Les épisodes alternent entre les séries de `train_frames` (série réelle
+    puis série miroir si augmentation). Validation gloutonne tous les `eval_every` épisodes ;
+    checkpoints aux épisodes `checkpoint_episodes` ; meilleur checkpoint de validation si `save_best`."""
     set_global_seeds(seed)
-
-    data = prepare_data(cfg, raw)
-    if data.scaler is not None:
-        data.scaler.save(out_dir / "scaler.json")
     positions = list(cfg.positions)
-    env_train = make_env(
-        data.splits.train, positions, max_episode_duration=cfg.train.max_episode_duration
+    envs = [make_env(f, positions, max_episode_duration=cfg.train.max_episode_duration) for f in train_frames]
+    env_val = (
+        make_env(val_frame, positions, initial_position=validation_start_position(positions))
+        if val_frame is not None
+        else None
     )
-    env_val = make_env(
-        data.splits.val, positions, initial_position=validation_start_position(positions)
-    )
-    state_size = int(np.prod(env_train.observation_space.shape))
-    agent = DQNAgent(state_size, env_train.action_space.n, cfg.agent, seed=seed)
+    state_size = int(np.prod(envs[0].observation_space.shape))
+    agent = DQNAgent(state_size, envs[0].action_space.n, cfg.agent, seed=seed)
 
     history: list[dict] = []
     best_val = -np.inf
     best_episode = -1
     start = time.time()
     for episode in range(1, cfg.train.episodes + 1):
+        env_train = envs[(episode - 1) % len(envs)]
         state, _ = env_train.reset()
         done = truncated = False
         total_reward = 0.0
@@ -111,7 +126,7 @@ def train_experiment(
             previous_position = env_train.unwrapped._position
             next_state, reward, done, truncated, _ = env_train.step(action)
             learn_reward = shaped_reward(
-                reward, previous_position, positions[action], cfg.train.turnover_penalty
+                reward, previous_position, positions[action], cfg.train.turnover_penalty, cfg.train.exposure_penalty
             )
             # Seule la faillite (done) est terminale ; la fin des données est une troncature.
             agent.store_experience(state, action, learn_reward, next_state, done)
@@ -124,6 +139,7 @@ def train_experiment(
         metrics = env_train.unwrapped.get_metrics()
         row = {
             "episode": episode,
+            "train_series": (episode - 1) % len(envs),
             "epsilon": agent.epsilon,
             "train_total_reward": total_reward,
             "train_portfolio_return": float(metrics["Portfolio Return"].strip("%")) / 100,
@@ -134,34 +150,56 @@ def train_experiment(
             "elapsed_s": time.time() - start,
         }
         agent.decay_epsilon()
+        if episode in cfg.train.checkpoint_episodes:
+            agent.save(out_dir / f"ckpt_e{episode:02d}.pt")
 
-        if episode % cfg.train.eval_every == 0 or episode == cfg.train.episodes:
+        if env_val is not None and (episode % cfg.train.eval_every == 0 or episode == cfg.train.episodes):
             report = run_episode(agent, env_val, positions)
             row.update({f"val_{k}": v for k, v in report.metrics.items()})
             if report.metrics["portfolio_return"] > best_val:
                 best_val = report.metrics["portfolio_return"]
                 best_episode = episode
-                agent.save(out_dir / "best.pt")
+                if save_best:
+                    agent.save(out_dir / "best.pt")
         history.append(row)
         if verbose:
             print(
-                f"[{cfg.name} s{seed}] ep {episode:3d}/{cfg.train.episodes} "
+                f"[{label or cfg.name} s{seed}] ep {episode:3d}/{cfg.train.episodes} "
                 f"eps={row['epsilon']:.3f} train_ret={row['train_portfolio_return']:+.2%} "
                 f"loss={row['loss']:.3g} q={row['q_mean']:.3g} "
                 f"val_ret={row.get('val_portfolio_return', np.nan):+.2%} "
                 f"({row['elapsed_s']:.0f}s)",
                 flush=True,
             )
+    return FitResult(agent, pd.DataFrame(history), best_episode, best_val, time.time() - start)
 
-    agent.save(out_dir / "last.pt")
-    pd.DataFrame(history).to_csv(out_dir / "history.csv", index=False)
+
+def train_experiment(
+    cfg: ExperimentConfig,
+    seed: int,
+    out_dir: Path | None = None,
+    raw: pd.DataFrame | None = None,
+    verbose: bool = True,
+) -> dict:
+    """Protocole principal (E04) : entraîne sur le train, sélectionne le checkpoint sur la validation."""
+    if cfg.mirror_augment:
+        raise ValueError("mirror_augment is only supported by the walk-forward protocol")
+    out_dir = out_dir or run_dir(cfg.name, seed)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    cfg.save(out_dir / "config.json")
+    data = prepare_data(cfg, raw)
+    if data.scaler is not None:
+        data.scaler.save(out_dir / "scaler.json")
+    fit = fit_agent(cfg, seed, [data.splits.train], data.splits.val, out_dir, verbose=verbose)
+    fit.agent.save(out_dir / "last.pt")
+    fit.history.drop(columns=["train_series"]).to_csv(out_dir / "history.csv", index=False)
     summary = {
         "experiment": cfg.name,
         "seed": seed,
-        "best_episode": best_episode,
-        "best_val_portfolio_return": best_val,
-        "train_time_s": time.time() - start,
-        "updates": agent.update_count,
+        "best_episode": fit.best_episode,
+        "best_val_portfolio_return": fit.best_val,
+        "train_time_s": fit.train_time_s,
+        "updates": fit.agent.update_count,
     }
     (out_dir / "summary.json").write_text(json.dumps(summary, indent=2))
     return summary

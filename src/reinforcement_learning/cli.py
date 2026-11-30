@@ -49,6 +49,20 @@ def _cmd_robustness(_: argparse.Namespace) -> None:
     build_robustness()
 
 
+def _cmd_wf_train(args: argparse.Namespace) -> None:
+    from .walkforward import train_walkforward
+
+    cfgs = [get_experiment(name) for name in args.experiments]
+    episodes = dict(zip(args.experiments, args.deploy_episodes, strict=True)) if args.deploy_episodes else None
+    train_walkforward(cfgs, args.role, args.seeds, args.jobs, episodes=episodes)
+
+
+def _cmd_wf_report(args: argparse.Namespace) -> None:
+    from .wf_report import build_wf_report
+
+    build_wf_report(args.experiments, role=args.role, ensemble_names=args.ensemble)
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="reinforcement-learning", description=__doc__)
     sub = parser.add_subparsers(dest="command", required=True)
@@ -77,6 +91,21 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--episodes", type=int, default=10)
     p.add_argument("--no-render", action="store_true")
     p.set_defaults(func=_cmd_final)
+
+    p = sub.add_parser("wf-train", help="Walk-forward : entraîne (configuration x fold x seed)")
+    p.add_argument("experiments", nargs="+")
+    p.add_argument("--role", choices=["selection", "secondary", "deploy"], default="selection")
+    p.add_argument("--seeds", type=int, nargs="+", default=[0, 1, 2])
+    p.add_argument("--jobs", type=int, default=10)
+    p.add_argument("--deploy-episodes", type=int, nargs="+", default=None,
+                   help="e* de chaque expérience (rôle deploy uniquement)")
+    p.set_defaults(func=_cmd_wf_train)
+
+    p = sub.add_parser("wf-report", help="Walk-forward : score pré-enregistré, tableaux et figures")
+    p.add_argument("experiments", nargs="+")
+    p.add_argument("--role", choices=["selection", "secondary"], default="selection")
+    p.add_argument("--ensemble", nargs="*", default=None, help="Configurations dont on évalue l'ensemble des seeds")
+    p.set_defaults(func=_cmd_wf_report)
 
     p = sub.add_parser("robustness", help="Analyse de robustesse a posteriori -> eval/robustness_analysis.md")
     p.set_defaults(func=_cmd_robustness)

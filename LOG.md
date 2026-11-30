@@ -422,3 +422,62 @@ fichiers, commandes, résultat observé.
 - **Conséquence** : la soumission reste inchangée (pas de sélection sur le test). Le README et
   `PRESENTATION.md` sont corrigés pour présenter l'optimisation comme validée **en validation
   uniquement** et non confirmée sur le test.
+
+## 2026-11-30 — E18 : Pré-enregistrement du protocole de généralisation (walk-forward), avant tout run
+
+- **Point de départ (E17)** : mémorisation de l'entraînement, biais short systématique, validation
+  unique de 2 mois baissière. **Mise en garde** : cette nouvelle étape est motivée par l'analyse
+  a posteriori du test (E15/E17) ; le test a donc déjà influencé *le choix du sujet de travail*.
+  Pour que cette influence ne se transforme pas en ajustement au test : (1) tous les mécanismes
+  ajoutés sont **symétriques** (aucun ne favorise le long) ; (2) la sélection repose sur une règle
+  écrite ici avant tout résultat, appliquée sans dérogation ; (3) le test n'est évalué qu'une fois,
+  après le choix final ; (4) une validation temporelle secondaire, jamais utilisée pour décider,
+  sert de contrôle. Le rendement test qui en résultera ne sera **pas** un estimateur vierge.
+- **Données** : historique étendu 2020-03-10 → 2026-09-17 (`load_extended_history`). Binance a
+  25 heures manquantes avant 2023-08 (pannes de bourse, max 4 h consécutives). Elles sont comblées
+  par des bougies plates (prix précédent, volume 0) uniquement dans une copie distincte, avec la
+  liste des heures comblées (`data/*-filled.gaps.json`) ; refus si un trou dépasse 6 h ou se
+  situe après 2026-06-17. Téléchargement brut conservé tel quel (`*-raw.pkl`). Validation stricte
+  inchangée pour la validation et le test du protocole principal.
+- **Folds (règle fixe, non choisie sur les résultats)** : mois de validation d'un mois calendaire
+  (≈ longueur du test), ancrés sur le dernier mois complet avant le test (2026-07-17) puis tous
+  les 4 mois en arrière ; entraînement = les 12 mois précédant chaque mois de validation
+  (comme le notebook : 1 an) ; features causales, normalisation ajustée sur la fenêtre
+  d'entraînement du fold uniquement.
+  - **Folds de sélection (10)** : 2023-07-17, 2023-11-17, 2024-03-17, 2024-07-17, 2024-11-17,
+    2025-03-17, 2025-07-17, 2025-11-17, 2026-03-17, 2026-07-17. Log-rendement du marché sur ces
+    mois : −5.0, +15.1, −2.2, −10.7, +15.5, +1.2, −1.3, −8.1, −0.2, −1.6 % ; sur les 12 mois
+    d'entraînement : de −62 % à +96 % (régimes haussiers, baissiers et neutres couverts).
+  - **Folds secondaires (4, jamais utilisés pour décider)** : 2021-03-17, 2021-07-17, 2021-11-17,
+    2022-03-17 — mois de validation et fenêtres d'entraînement strictement antérieurs à toutes
+    les données des folds de sélection (début 2022-07-10), évalués une seule fois après le choix.
+- **Score pré-enregistré** (par configuration c et nombre d'épisodes e ∈ {5, 10, 15, 20, 25, 30}),
+  sur les log-rendements mensuels R de validation des folds de sélection (politique gloutonne,
+  position initiale 0), moyennés par fold sur les seeds :
+  `S = moyenne_f(R) − 0.5·σ_f(R) − 0.25·moyenne_f(σ_seeds(R)) − 0.5·DDmax_moyen − 0.05·|exposition nette moyenne|`,
+  configuration inéligible si plus de 150 trades par mois en moyenne. σ_f = instabilité entre
+  régimes, σ_seeds = instabilité entre seeds, DDmax = drawdown maximal, |exposition nette moyenne|
+  sur tous les folds = biais directionnel **persistant** (un agent long en hausse et short en
+  baisse n'est pas pénalisé ; un agent toujours short l'est). Les poids sont un jugement a priori ;
+  la stabilité du classement sous d'autres poids sera rapportée mais ne modifiera pas le choix.
+- **Sélection** : e*(c) = argmax_e S(c, e) (nombre d'épisodes fixé par walk-forward, plus de choix
+  de checkpoint sur une fenêtre unique) ; configuration finale = argmax_c S(c, e*(c)).
+  Criblage sur 3 seeds ; les 2 meilleures configurations éligibles, la baseline et l'ancienne
+  configuration finale (`p4_turn10`) sont ensuite portées à 10 seeds et la règle est réappliquée
+  sur 10 seeds pour le choix définitif.
+- **Agent final** : configuration retenue ré-entraînée e* épisodes sur les 12 mois précédant le
+  test (2025-08-17 → 2026-08-17) pour 10 seeds ; l'agent soumis est l'**ensemble** des 10 seeds
+  (moyenne des Q-valeurs) → plus aucune sélection de seed ni de checkpoint sur une fenêtre bruitée.
+  Les performances de l'ensemble sont aussi estimées sur les folds avant le test.
+- **Mécanismes candidats (tous symétriques, criblage)** :
+  W0 `baseline` ; W1 `p4_turn10` (ancienne finale) ; W2 W1 + augmentation miroir (chaque épisode
+  alterne la série réelle et la série inversée P' = P0²/P : rendements opposés, mêmes volumes ;
+  l'agent ne peut plus apprendre une direction inconditionnelle) ; W3 W1 + positions symétriques
+  [−1, −0.5, 0, 0.5, 1] (le jeu imposé par défaut a deux positions longues à levier pour une seule
+  courte) ; W4 W1 + miroir + positions symétriques ; W5 W4 + Double DQN ; W6 W4 + coût
+  d'exposition 0.001 %/h × |position| (rend l'action neutre attractive en l'absence de signal ;
+  ≈ 0.7 %/mois pour une exposition pleine) ; W7 W4 + exploration plancher ε_min = 0.05.
+- **Évaluation renforcée prévue** : ≥ 10 seeds pour les finalistes, IC bootstrap, buy & hold,
+  short et cash constants par fold, exposition nette/brute, temps long/short/flat, trades, PnL par
+  trade, drawdown, rendement conditionnel au régime du fold, dépendance au régime (pente du
+  rendement de l'agent sur le rendement du marché, par fold), contributions long/short.

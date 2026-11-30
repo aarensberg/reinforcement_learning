@@ -74,9 +74,23 @@ TURN_DDQN = derive(TURNOVER, "p4_turn_ddqn", "p3_turnover + Double DQN.", agent=
 TURN_HIGHER = derive(TURN_HIGH, "p5_turn20", "p4_turn10 avec pénalité 0.20 % (20x les frais).", train={"turnover_penalty": 0.002})
 TURN_HIGH_DDQN = derive(TURN_HIGH, "p5_turn10_ddqn", "p4_turn10 + Double DQN.", agent={"double_dqn": True})
 
+# --- Protocole walk-forward (LOG E18) : mécanismes symétriques contre le biais directionnel ---
+SYMMETRIC_POSITIONS = (-1, -0.5, 0, 0.5, 1)
+W2 = derive(TURN_HIGH, "w2_mirror", "p4_turn10 + augmentation miroir (série réelle / série inversée P0²/P).",
+            mirror_augment=True)
+W3 = derive(TURN_HIGH, "w3_sympos", "p4_turn10 + positions symétriques [-1, -0.5, 0, 0.5, 1].",
+            positions=SYMMETRIC_POSITIONS)
+W4 = derive(TURN_HIGH, "w4_mirror_sympos", "p4_turn10 + miroir + positions symétriques.",
+            mirror_augment=True, positions=SYMMETRIC_POSITIONS)
+W5 = derive(W4, "w5_ddqn", "w4 + Double DQN.", agent={"double_dqn": True})
+W6 = derive(W4, "w6_expcost", "w4 + coût d'exposition 0.001 %/h x |position|.", train={"exposure_penalty": 1e-5})
+W7 = derive(W4, "w7_explore", "w4 + exploration plancher epsilon_min = 0.05.", agent={"epsilon_min": 0.05})
+WF_SCREEN = ["baseline", "p4_turn10", "w2_mirror", "w3_sympos", "w4_mirror_sympos", "w5_ddqn", "w6_expcost",
+             "w7_explore"]
+
 _ALL = [
     BASELINE, NORM, RSCALE, NORM_RSCALE, DDQN, HUBER, EXTENDED, GAMMA, NOLEV, HIST3Y, TURNOVER, SMALL_L2,
-    TURN_LOW, TURN_HIGH, TURN_NOLEV, TURN_DDQN, TURN_HIGHER, TURN_HIGH_DDQN,
+    TURN_LOW, TURN_HIGH, TURN_NOLEV, TURN_DDQN, TURN_HIGHER, TURN_HIGH_DDQN, W2, W3, W4, W5, W6, W7,
 ]
 EXPERIMENTS: dict[str, ExperimentConfig] = {cfg.name: cfg for cfg in _ALL}
 

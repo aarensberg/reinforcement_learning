@@ -67,6 +67,11 @@ class TrainConfig:
     # Pénalité de rotation (unités de log-rendement par unité de position échangée), ajoutée
     # uniquement à la récompense d'apprentissage ; les métriques restent celles de l'env.
     turnover_penalty: float = 0.0
+    # Coût d'exposition par heure et par unité de |position| (rend la position neutre attractive
+    # en l'absence de signal) ; récompense d'apprentissage uniquement.
+    exposure_penalty: float = 0.0
+    # Épisodes auxquels sauvegarder un checkpoint (sélection du nombre d'épisodes en walk-forward).
+    checkpoint_episodes: tuple[int, ...] = ()
 
 
 @dataclass
@@ -79,6 +84,8 @@ class ExperimentConfig:
     normalize: bool = False  # z-score des features avec les statistiques du train
     positions: tuple[float, ...] = DEFAULT_POSITIONS
     history_years: int = 1  # profondeur d'historique avant EVAL_START
+    # Augmentation miroir : épisodes alternés sur la série réelle et la série inversée P0²/P.
+    mirror_augment: bool = False
     agent: AgentConfig = field(default_factory=AgentConfig)
     train: TrainConfig = field(default_factory=TrainConfig)
 
@@ -93,7 +100,9 @@ class ExperimentConfig:
         data = dict(data)
         agent = dict(data.pop("agent"))
         agent["hidden_sizes"] = tuple(agent["hidden_sizes"])
-        train = TrainConfig(**data.pop("train"))
+        train_dict = dict(data.pop("train"))
+        train_dict["checkpoint_episodes"] = tuple(train_dict.get("checkpoint_episodes", ()))
+        train = TrainConfig(**train_dict)
         data["positions"] = tuple(data["positions"])
         return cls(agent=AgentConfig(**agent), train=train, **data)
 

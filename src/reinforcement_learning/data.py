@@ -158,3 +158,59 @@ def split_data(df: pd.DataFrame, history_years: int = 1, check: bool = True) -> 
     assert train.index.max() < val.index.min(), "Train/validation overlap"
     assert val.index.max() < test.index.min(), "Validation/test overlap"
     return Splits(train=train, val=val, test=test)
+
+
+# --- Historique étendu pour la validation walk-forward ----------------------------------
+EXTENDED_START = pd.Timestamp("2020-03-10", tz="UTC")
+MAX_FILL_HOURS = 6
+
+
+def fill_exchange_gaps(df: pd.DataFrame, start, end, max_gap: int = MAX_FILL_HOURS) -> tuple[pd.DataFrame, list[str]]:
+    """Comble les heures absentes (pannes Binance) par des bougies plates : O=H=L=C = clôture
+    précédente, volume 0. Refuse les trous de plus de `max_gap` heures et tout trou situé dans la
+    période de validation/test du protocole principal (>= VAL_START)."""
+    expected = pd.date_range(start, end, freq="h", inclusive="left")
+    missing = expected.difference(df.index)
+    if len(missing) and missing.max() >= VAL_START:
+        raise ValueError(f"Refusing to fill gaps after {VAL_START}: {missing[missing >= VAL_START][:5].tolist()}")
+    runs = (pd.Series(missing).diff() != pd.Timedelta(hours=1)).cumsum()
+    if len(missing) and pd.Series(missing).groupby(runs.to_numpy()).size().max() > max_gap:
+        raise ValueError(f"Gap longer than {max_gap} hours in exchange data")
+    out = df.reindex(expected)
+    prev_close = out["close"].ffill()
+    for col in ("open", "high", "low", "close"):
+        out[col] = out[col].fillna(prev_close)
+    out["volume"] = out["volume"].fillna(0.0)
+    out["date_close"] = out["date_close"].fillna(
+        pd.Series(out.index + pd.Timedelta(hours=1) - pd.Timedelta(milliseconds=1), index=out.index)
+    )
+    out.index.name = "date_open"
+    return out, [str(t) for t in missing]
+
+
+def load_extended_history(data_dir: Path = DATA_DIR) -> pd.DataFrame:
+    """Historique 2020-03-10 -> fin du test pour les folds walk-forward (trous de bourse comblés).
+
+    Le téléchargement brut est mis en cache tel quel ; la version comblée est un fichier distinct
+    accompagné de la liste des heures comblées (traçabilité)."""
+    data_dir.mkdir(parents=True, exist_ok=True)
+    raw_path = data_dir / f"binance-BTCUSDT-1h-{EXTENDED_START:%Y%m%d}-{EVAL_END:%Y%m%d}-raw.pkl"
+    filled_path = raw_path.with_name(raw_path.name.replace("-raw.pkl", "-filled.pkl"))
+    if filled_path.exists():
+        return pd.read_pickle(filled_path)
+    if raw_path.exists():
+        raw = pd.read_pickle(raw_path)
+    else:
+        raw = download_klines(EXTENDED_START, EVAL_END)
+        _atomic_pickle(raw, raw_path)
+    filled, gaps = fill_exchange_gaps(raw, EXTENDED_START, EVAL_END)
+    validate_hourly(filled, EXTENDED_START, EVAL_END, "Extended history (gaps filled)")
+    _atomic_pickle(filled, filled_path)
+    filled_path.with_suffix(".gaps.json").write_text(json.dumps(gaps, indent=2))
+    return filled
+
+
+def _atomic_pickle(df: pd.DataFrame, path: Path) -> None:
+    tmp = path.with_suffix(f".{os.getpid()}.tmp")
+    df.to_pickle(tmp)
+    os.replace(tmp, path)

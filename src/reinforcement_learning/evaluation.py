@@ -122,6 +122,8 @@ def run_episode(agent, env, positions) -> EpisodeReport:
         "sharpe": sharpe,
         "max_drawdown": max_drawdown(valuation),
         "trades": int(np.count_nonzero(np.diff(position))),
+        "net_exposure": float(position[1:].mean()),
+        "gross_exposure": float(np.abs(position[1:]).mean()),
         "steps": len(valuation) - 1,
     }
     # Part du temps passée dans chaque position (actions prises à partir du pas 1).

@@ -195,3 +195,24 @@ class DQNAgent:
         agent.target_q_network.load_state_dict(state_dict)
         agent.epsilon = 0.0
         return agent
+
+
+class EnsembleAgent:
+    """Ensemble de DQN entraînés avec des seeds différents : action = argmax de la moyenne des Q.
+
+    Évite de choisir un seed (ou un checkpoint) sur une fenêtre de validation bruitée."""
+
+    def __init__(self, agents: list[DQNAgent]):
+        if not agents:
+            raise ValueError("EnsembleAgent needs at least one agent")
+        self.agents = agents
+
+    def q_values(self, state) -> np.ndarray:
+        return np.mean([agent.q_values(state) for agent in self.agents], axis=0)
+
+    def choose_action_eval(self, state) -> int:
+        return int(np.argmax(self.q_values(state)))
+
+    @classmethod
+    def load(cls, paths: list[Path]) -> EnsembleAgent:
+        return cls([DQNAgent.load(path) for path in paths])
