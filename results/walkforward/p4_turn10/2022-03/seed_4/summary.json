@@ -1,0 +1,9 @@
+{
+  "experiment": "p4_turn10",
+  "fold": "2022-03",
+  "role": "secondary",
+  "seed": 4,
+  "train_time_s": 136.1589457988739,
+  "updates": 261771,
+  "git_commit": "d0d0b4b91366c44ba355897e3e5de5f3f36ba038"
+}

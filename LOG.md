@@ -655,3 +655,36 @@ fichiers, commandes, résultat observé.
   4. w6 et w7 sont indiscernables (w7 = w4 + ε plancher, placebo E20) ; la règle désigne w6.
 - **Suite pré-enregistrée** : folds secondaires (w6, baseline, p4_turn10 ; 10 seeds) et hypothèses
   H1-H5, puis déploiement et évaluation officielle unique sur le test.
+
+## 2026-11-30 — E23 : Validation temporelle secondaire (4 folds 2021-03 … 2022-03, hors sélection)
+
+- **Commandes** : `uv run reinforcement-learning wf-train w6_expcost baseline p4_turn10 --role secondary --seeds 0 1 2 3 4 5 6 7 8 9 --jobs 10`
+  (120 runs) puis `uv run reinforcement-learning wf-report w6_expcost baseline p4_turn10 --role secondary --diagnostics --ensemble w6_expcost baseline p4_turn10`.
+  Nombres d'épisodes lus dans la décision figée (w6 15, baseline 10, p4_turn10 25) ; ces folds n'ont
+  servi à aucun choix. Marché sur les mois de validation : +8.2, +37.2, −22.6, −1.6 % (log) ;
+  entraînement 2020-2022 (marché haussier de 2020-2021).
+- **Hypothèses pré-enregistrées (E20)**, bootstrap apparié folds × seeds (2 000 tirages) :
+
+  | hypothèse | estimation | IC 95 % | verdict |
+  |---|---|---|---|
+  | H1 \|expo. nette\| finale < baseline | +0.62 | [+0.16 ; +1.03] | **confirmée** |
+  | H2 \|pente/marché\| finale < baseline | +0.67 | [−0.07 ; +1.09] | non confirmée |
+  | H3 S(finale) > S(baseline) | +0.17 | [−0.05 ; +0.32] | non confirmée |
+  | H4 R(finale) > 0 (cash) | −0.7 % | [−7.9 ; +5.5] | non confirmée |
+  | H5 R(finale) > buy & hold | −6.0 % | [−28.6 ; +10.4] | non confirmée |
+
+- **Métriques (10 seeds, moyenne des folds)** : w6 R −0.7 %/mois [−5.5 ; +4.0], expo. nette +0.15,
+  pente 0.08, DD 14.4 %, **144 trades/mois** (78 sur les folds de sélection : la rotation n'est pas
+  stable d'une période à l'autre ; elle dépasserait le seuil d'éligibilité de 150 sur 3 folds sur
+  4) ; baseline −2.5 %, expo. +0.77, pente 0.74, DD 24.5 % ; p4_turn10 −8.4 %, expo. +0.85, DD
+  27.0 % ; buy & hold +5.3 %, cash 0. Corrélation exposition / tendance d'entraînement : w6 −0.02,
+  baseline −0.21, p4_turn10 +0.98. Symétrie : corrélation réel/miroir +0.95 (w6), comme en sélection.
+- **Ensemble** : w6 −9.7 %/mois (σ 8.2 %, DD 14.9 %), plus mauvais que la moyenne de ses seeds ;
+  sur le mois 2021-07 (+37 %), l'ensemble a +0.51 d'exposition nette mais perd 14.8 % (mauvais
+  timing intra-mois). Ensembles baseline +7.4 % et p4_turn10 +9.0 % (expositions longues +0.90 /
+  +0.84 dans un marché 2021 haussier) avec σ 24-27 %. L'ensemble réduit la dispersion mais ne crée
+  pas de signal.
+- **Conclusion avant test** : sur données jamais utilisées pour choisir, la v2 tient sa promesse
+  **sur le biais** (H1) et le risque (drawdown 14 % contre 25-27 %), pas sur la performance (H3-H5
+  non confirmées ; rendement ≈ 0). Aucun signal de timing exploitable n'est démontré par un DQN
+  sur ces features horaires. Le CSV v2 sera produit quel que soit le résultat du test (E20, règle 5).

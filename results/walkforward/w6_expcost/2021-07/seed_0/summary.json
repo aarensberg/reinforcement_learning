@@ -1,0 +1,9 @@
+{
+  "experiment": "w6_expcost",
+  "fold": "2021-07",
+  "role": "secondary",
+  "seed": 0,
+  "train_time_s": 138.44938492774963,
+  "updates": 261771,
+  "git_commit": "d0d0b4b91366c44ba355897e3e5de5f3f36ba038"
+}

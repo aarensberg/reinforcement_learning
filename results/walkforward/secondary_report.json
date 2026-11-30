@@ -1,0 +1,74 @@
+{
+  "role": "secondary",
+  "hypotheses": [
+    {
+      "hypothesis": "H1 |expo. nette| finale < baseline",
+      "estimate": 0.6200124902427291,
+      "ci_lo": 0.16179494007116965,
+      "ci_hi": 1.0336224406467784,
+      "verdict": "confirm\u00e9e"
+    },
+    {
+      "hypothesis": "H2 |pente march\u00e9| finale < baseline",
+      "estimate": 0.6680567880951175,
+      "ci_lo": -0.07287375163035187,
+      "ci_hi": 1.0851712758513754,
+      "verdict": "non confirm\u00e9e"
+    },
+    {
+      "hypothesis": "H3 S(finale) > S(baseline)",
+      "estimate": 0.173096572459563,
+      "ci_lo": -0.04980244989899949,
+      "ci_hi": 0.3222439351329067,
+      "verdict": "non confirm\u00e9e"
+    },
+    {
+      "hypothesis": "H4 R(finale) > 0 (cash)",
+      "estimate": -0.006589604250697918,
+      "ci_lo": -0.07864867726985032,
+      "ci_hi": 0.05499809504991323,
+      "verdict": "non confirm\u00e9e"
+    },
+    {
+      "hypothesis": "H5 R(finale) > buy & hold",
+      "estimate": -0.05965414533644515,
+      "ci_lo": -0.2861001127233592,
+      "ci_hi": 0.10394723087349841,
+      "verdict": "non confirm\u00e9e"
+    }
+  ],
+  "ensemble": [
+    {
+      "experiment": "baseline",
+      "mean_R": 0.07403984314987536,
+      "std_R": 0.26610202790911863,
+      "max_dd": -0.24237702427604474,
+      "net_exposure": 0.8993243850345459,
+      "trades": 120.25,
+      "n_members": 10
+    },
+    {
+      "experiment": "p4_turn10",
+      "mean_R": 0.0898212497306637,
+      "std_R": 0.23645119237299347,
+      "max_dd": -0.23349523672068517,
+      "net_exposure": 0.843725021854415,
+      "trades": 66.25,
+      "n_members": 10
+    },
+    {
+      "experiment": "w6_expcost",
+      "mean_R": -0.09716148001264371,
+      "std_R": 0.08182567248020675,
+      "max_dd": -0.1491141106497152,
+      "net_exposure": 0.18992094972642204,
+      "trades": 81.0,
+      "n_members": 10
+    }
+  ],
+  "episodes": {
+    "w6_expcost": 15,
+    "p4_turn10": 25,
+    "baseline": 10
+  }
+}

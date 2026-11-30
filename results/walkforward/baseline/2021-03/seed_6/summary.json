@@ -1,0 +1,9 @@
+{
+  "experiment": "baseline",
+  "fold": "2021-03",
+  "role": "secondary",
+  "seed": 6,
+  "train_time_s": 128.11219096183777,
+  "updates": 261771,
+  "git_commit": "d0d0b4b91366c44ba355897e3e5de5f3f36ba038"
+}
