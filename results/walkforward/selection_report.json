@@ -1,0 +1,77 @@
+{
+  "role": "selection",
+  "ranking": [
+    "w6_expcost",
+    "w7_explore",
+    "p4_turn10",
+    "baseline"
+  ],
+  "decision": {
+    "final": "w6_expcost",
+    "episodes": {
+      "w6_expcost": 15,
+      "w7_explore": 20,
+      "p4_turn10": 25,
+      "baseline": 10
+    },
+    "eligible": {
+      "w6_expcost": true,
+      "w7_explore": true,
+      "p4_turn10": true,
+      "baseline": true
+    },
+    "n_seeds": {
+      "w6_expcost": 10,
+      "w7_explore": 10,
+      "p4_turn10": 10,
+      "baseline": 10
+    },
+    "rule": "LOG E18 + E20",
+    "git_commit": "8c785565576e57ed4fa702d801f3c3afafb8df50",
+    "frozen_at": "2026-11-30T02:03:37.568438+00:00"
+  },
+  "ensemble": [
+    {
+      "experiment": "baseline",
+      "mean_R": 0.006070148144593472,
+      "std_R": 0.14263070402912909,
+      "max_dd": -0.18679212461539768,
+      "net_exposure": 0.7778087368990504,
+      "trades": 129.5,
+      "n_members": 10
+    },
+    {
+      "experiment": "p4_turn10",
+      "mean_R": 0.029107447507476313,
+      "std_R": 0.10530721929993524,
+      "max_dd": -0.15722347351113303,
+      "net_exposure": 0.5171755110750874,
+      "trades": 45.7,
+      "n_members": 10
+    },
+    {
+      "experiment": "w6_expcost",
+      "mean_R": 0.01310041551438019,
+      "std_R": 0.04575587819617996,
+      "max_dd": -0.06735158880286499,
+      "net_exposure": 0.09779649468287233,
+      "trades": 38.3,
+      "n_members": 10
+    },
+    {
+      "experiment": "w7_explore",
+      "mean_R": 0.024988034899833787,
+      "std_R": 0.05156552560074965,
+      "max_dd": -0.06719076007501061,
+      "net_exposure": 0.03555615040330053,
+      "trades": 30.5,
+      "n_members": 10
+    }
+  ],
+  "episodes": {
+    "w6_expcost": 15,
+    "w7_explore": 20,
+    "p4_turn10": 25,
+    "baseline": 10
+  }
+}

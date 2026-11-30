@@ -1,0 +1,17 @@
+{
+  "clip": 5.0,
+  "mean": {
+    "feature_close": 4.318523246443575e-05,
+    "feature_open": 0.9999895998428332,
+    "feature_high": 1.0037656721991683,
+    "feature_low": 0.9960556442364148,
+    "feature_volume": 0.17632514066663374
+  },
+  "std": {
+    "feature_close": 0.005724189240278642,
+    "feature_open": 0.005731620300876052,
+    "feature_high": 0.004217668546304472,
+    "feature_low": 0.004263179916839019,
+    "feature_volume": 0.15979755999598214
+  }
+}

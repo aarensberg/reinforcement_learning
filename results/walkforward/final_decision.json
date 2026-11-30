@@ -1,0 +1,24 @@
+{
+  "final": "w6_expcost",
+  "episodes": {
+    "w6_expcost": 15,
+    "w7_explore": 20,
+    "p4_turn10": 25,
+    "baseline": 10
+  },
+  "eligible": {
+    "w6_expcost": true,
+    "w7_explore": true,
+    "p4_turn10": true,
+    "baseline": true
+  },
+  "n_seeds": {
+    "w6_expcost": 10,
+    "w7_explore": 10,
+    "p4_turn10": 10,
+    "baseline": 10
+  },
+  "rule": "LOG E18 + E20",
+  "git_commit": "8c785565576e57ed4fa702d801f3c3afafb8df50",
+  "frozen_at": "2026-11-30T02:03:37.568438+00:00"
+}

@@ -1,0 +1,8 @@
+{
+  "experiment": "w5_ddqn",
+  "fold": "2024-07",
+  "role": "selection",
+  "seed": 0,
+  "train_time_s": 103.50605583190918,
+  "updates": 262491
+}

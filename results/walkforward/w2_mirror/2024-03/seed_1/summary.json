@@ -1,0 +1,8 @@
+{
+  "experiment": "w2_mirror",
+  "fold": "2024-03",
+  "role": "selection",
+  "seed": 1,
+  "train_time_s": 132.80015110969543,
+  "updates": 262491
+}

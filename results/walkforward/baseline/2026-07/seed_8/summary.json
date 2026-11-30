@@ -1,0 +1,8 @@
+{
+  "experiment": "baseline",
+  "fold": "2026-07",
+  "role": "selection",
+  "seed": 8,
+  "train_time_s": 105.8788480758667,
+  "updates": 261771
+}

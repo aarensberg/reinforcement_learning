@@ -1,0 +1,8 @@
+{
+  "experiment": "w4_mirror_sympos",
+  "fold": "2024-03",
+  "role": "selection",
+  "seed": 0,
+  "train_time_s": 87.91640305519104,
+  "updates": 262491
+}

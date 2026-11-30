@@ -1,0 +1,8 @@
+{
+  "experiment": "p4_turn10",
+  "fold": "2024-07",
+  "role": "selection",
+  "seed": 9,
+  "train_time_s": 113.61983704566956,
+  "updates": 262491
+}

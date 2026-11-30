@@ -1,0 +1,8 @@
+{
+  "experiment": "w6_expcost",
+  "fold": "2025-07",
+  "role": "selection",
+  "seed": 6,
+  "train_time_s": 134.71939826011658,
+  "updates": 261771
+}
