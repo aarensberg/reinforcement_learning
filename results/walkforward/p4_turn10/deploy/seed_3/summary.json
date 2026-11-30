@@ -1,0 +1,9 @@
+{
+  "experiment": "p4_turn10",
+  "fold": "deploy",
+  "role": "deploy",
+  "seed": 3,
+  "train_time_s": 113.81938934326172,
+  "updates": 217976,
+  "git_commit": "18125a6a0149da0d000032cd74d919fb221c9fd6"
+}

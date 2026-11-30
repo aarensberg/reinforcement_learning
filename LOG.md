@@ -688,3 +688,40 @@ fichiers, commandes, résultat observé.
   **sur le biais** (H1) et le risque (drawdown 14 % contre 25-27 %), pas sur la performance (H3-H5
   non confirmées ; rendement ≈ 0). Aucun signal de timing exploitable n'est démontré par un DQN
   sur ces features horaires. Le CSV v2 sera produit quel que soit le résultat du test (E20, règle 5).
+
+## 2026-11-30 — E24 : Déploiement, évaluation officielle unique et robustesse sur le test (v2)
+
+- **Commande** : `uv run reinforcement-learning wf-final --compare baseline p4_turn10` (une seule
+  exécution) : ré-entraînement sur 2025-08-17 → 2026-08-17 de `w6_expcost` (15 épisodes),
+  `baseline` (10) et `p4_turn10` (25), 10 seeds chacun (nombres lus dans la décision figée) ;
+  ensemble final copié dans `models/final/` (10 poids, config, scaler, `selection.json`) ;
+  `evaluate_agent` du notebook (10 épisodes, `render=True`, position initiale aléatoire,
+  `np.random.seed(0)`) → `eval/evaluation_results.csv` ; analyse `eval/robustness_analysis.md`.
+  Puis `wf-final --robustness-only` pour ajouter la figure `results/walkforward/figures/test_equity_v2.png`
+  (même rejeu déterministe, chiffres inchangés).
+- **Livrable v2** (`eval/evaluation_results.csv`) : rendement moyen **+1.97 %** (de −1.90 % à
+  +4.39 % selon la position initiale tirée), marché +21.12 %, excès moyen −19.15 %. La dépendance à
+  la position initiale (6 points d'écart) montre que la politique est très « collante » : la
+  position courante (feature dynamique) pèse lourd dans la décision.
+- **Robustesse test** (rejeu glouton, position initiale 0 ; moyenne ± écart-type sur 10 seeds) :
+  baseline +12.2 ± 19.8 % (expo. nette +0.6, DD 17.1 %, 279 trades) ; p4_turn10 −13.1 ± 12.5 %
+  (expo. −0.5) ; **w6_expcost +6.3 ± 11.8 %** (expo. +0.2, DD 8.6 %, 54 trades) ; ensembles :
+  baseline −18.3 %, p4_turn10 −3.6 %, **w6 +2.3 %** (DD 7.5 %, expo. +0.09, 24 trades) ;
+  buy & hold +21.1 % (DD 7.7 %). Écart w6 − baseline (seeds) : −5.9 points, IC 95 % [−19.8 ; +7.1].
+- **Lecture (pré-enregistrée en E20, points 5-6)** :
+  1. **L'amélioration n'est pas validée sur le test** : la configuration finale sous-performe la
+     baseline v2 en moyenne sur les seeds (+6.3 % contre +12.2 %). La baseline v2, entraînée sur
+     une année baissière, est pourtant longue (+0.6) : son biais suit des facteurs propres aux seeds
+     (E22 : r = 0.47 seulement avec la tendance d'entraînement) et il s'est trouvé favorable sur ce
+     mois haussier.
+  2. Le gain de la v2 par rapport à la v1 sur le test (+2.0 % contre −9.85 % pour le CSV) est
+     **non probant** : la v2 neutralise l'exposition (+0.09) et la v1 était short (−0.7) dans un
+     mois à +19 % (log) ; aucune capacité de timing n'est démontrée (test de symétrie, E22-E23).
+  3. Ce qui est cohérent entre sélection, secondaire et test : la v2 réduit le biais directionnel
+     et le risque (drawdown de l'ensemble 7.5 % contre 28.1 % pour l'ensemble baseline), au prix
+     d'un rendement proche de zéro ; aucune configuration ne bat le buy & hold.
+- **Audit** : scaler de déploiement ajusté sur 2025-08-17 → 2026-08-17 uniquement ; prix du test ×1.5
+  → scaler inchangé (écart 0) ; 744 heures du test recalculées avec les seules données passées
+  (écart 0) ; features du test identiques à celles du pipeline v1 (écart 0).
+- **Soumission** : conformément à E20 (règle 5), le CSV v2 remplace le CSV v1 (archivé dans
+  `eval/v1/`), indépendamment de ce résultat.

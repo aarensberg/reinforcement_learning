@@ -107,6 +107,7 @@ def test_robustness(names: list[str], root: Path = WF_DIR, out_md: Path = EVAL_D
     """Métriques test par seed et pour l'ensemble, buy & hold, régimes, hausse 19-21 août, audit."""
     episodes = chosen_episodes(root)
     rows, regimes, windows, ens_rows = [], [], [], []
+    curves: dict[str, list[pd.DataFrame]] = {}
     for name in names:
         seeds, agents = load_deploy_agents(name, episodes[name], root)
         cfg = ExperimentConfig.load(deploy_dir(name, seeds[0], root) / "config.json")
@@ -114,10 +115,12 @@ def test_robustness(names: list[str], root: Path = WF_DIR, out_md: Path = EVAL_D
         positions = list(cfg.positions)
         for seed, agent in zip(seeds, agents, strict=True):
             h = _replay(agent, test, positions)
+            curves.setdefault(name, []).append(h)
             rows.append({"agent": name, "seed": seed, **summarize(h)})
             regimes.append(regime_table(h).reset_index().assign(agent=name, seed=seed))
             windows.append({"agent": name, "seed": seed, **window_summary(h, RALLY_START, RALLY_END)})
         h = _replay(EnsembleAgent(agents), test, positions)
+        curves[f"{name} (ensemble)"] = [h]
         ens_rows.append({"agent": f"{name} (ensemble)", "seed": "ens", **summarize(h)})
         regimes.append(regime_table(h).reset_index().assign(agent=f"{name} (ensemble)", seed="ens"))
         windows.append({"agent": f"{name} (ensemble)", "seed": "ens", **window_summary(h, RALLY_START, RALLY_END)})
@@ -125,10 +128,12 @@ def test_robustness(names: list[str], root: Path = WF_DIR, out_md: Path = EVAL_D
     test, _ = deploy_test_frame(bh_cfg)
     positions = list(bh_cfg.positions)
     h = _replay(ConstantPositionAgent(positions.index(1)), test, positions, initial=1)
+    curves["buy & hold"] = [h]
     ens_rows.append({"agent": "buy & hold", "seed": "-", **summarize(h)})
     regimes.append(regime_table(h).reset_index().assign(agent="buy & hold", seed="-"))
     windows.append({"agent": "buy & hold", "seed": "-", **window_summary(h, RALLY_START, RALLY_END)})
 
+    plot_test_equity(curves, WF_DIR / "figures" / "test_equity_v2.png")
     per_seed = pd.DataFrame(rows)
     single = pd.DataFrame(ens_rows)
     regimes_df = pd.concat(regimes, ignore_index=True)
@@ -141,6 +146,39 @@ def test_robustness(names: list[str], root: Path = WF_DIR, out_md: Path = EVAL_D
     (EVAL_DIR / "robustness_normalization_audit.json").write_text(json.dumps(audit, indent=2))
     out_md.write_text(render(names, episodes, per_seed, single, regimes_df, windows_df, audit, baseline))
     return {"audit": audit}
+
+
+def plot_test_equity(curves: dict[str, list[pd.DataFrame]], path: Path) -> None:
+    """Capital cumulé sur le test : ensembles (traits), plage min-max des seeds (bande), buy & hold."""
+    import matplotlib
+
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+
+    from .report import MUTED, PALETTE, TEXT, _style
+
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fig, ax = plt.subplots(figsize=(10, 4.5))
+    names = [k for k in curves if not k.endswith("(ensemble)") and k != "buy & hold"]
+    for i, name in enumerate(names):
+        dates = pd.to_datetime(curves[name][0]["date"])
+        values = np.array([h["valuation"].to_numpy() / h["valuation"].iloc[0] - 1 for h in curves[name]])
+        ax.fill_between(dates, values.min(axis=0), values.max(axis=0), color=PALETTE[i], alpha=0.12, linewidth=0)
+        ens = curves[f"{name} (ensemble)"][0]
+        ax.plot(dates, ens["valuation"] / ens["valuation"].iloc[0] - 1, color=PALETTE[i], linewidth=2,
+                label=f"{name} ensemble (band: seed range)")
+    bh = curves["buy & hold"][0]
+    ax.plot(pd.to_datetime(bh["date"]), bh["valuation"] / bh["valuation"].iloc[0] - 1, color=MUTED, linewidth=2,
+            linestyle="--", label="buy & hold")
+    ax.yaxis.set_major_formatter(matplotlib.ticker.PercentFormatter(1.0))
+    ax.set_title("Test period (2026-08-17 to 2026-09-17), v2 walk-forward protocol, evaluated once",
+                 fontsize=10, loc="left", color=TEXT)
+    ax.legend(fontsize=7, frameon=False, loc="upper left")
+    _style(ax)
+    fig.autofmt_xdate()
+    fig.tight_layout()
+    fig.savefig(path, dpi=110)
+    plt.close(fig)
 
 
 def normalization_audit(name: str, root: Path = WF_DIR) -> dict:

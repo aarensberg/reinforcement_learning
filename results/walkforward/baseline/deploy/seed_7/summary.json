@@ -1,0 +1,9 @@
+{
+  "experiment": "baseline",
+  "fold": "deploy",
+  "role": "deploy",
+  "seed": 7,
+  "train_time_s": 47.75340700149536,
+  "updates": 86591,
+  "git_commit": "18125a6a0149da0d000032cd74d919fb221c9fd6"
+}

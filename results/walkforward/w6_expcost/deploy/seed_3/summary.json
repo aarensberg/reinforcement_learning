@@ -1,0 +1,9 @@
+{
+  "experiment": "w6_expcost",
+  "fold": "deploy",
+  "role": "deploy",
+  "seed": 3,
+  "train_time_s": 67.0310549736023,
+  "updates": 130386,
+  "git_commit": "18125a6a0149da0d000032cd74d919fb221c9fd6"
+}
