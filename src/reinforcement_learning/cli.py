@@ -63,6 +63,20 @@ def _cmd_wf_report(args: argparse.Namespace) -> None:
     build_wf_report(args.experiments, role=args.role, ensemble_names=args.ensemble)
 
 
+def _cmd_wf_final(args: argparse.Namespace) -> None:
+    from .walkforward import train_walkforward
+    from .wf_final import final_name, official_evaluation, test_robustness
+    from .wf_report import chosen_episodes
+
+    final = final_name()
+    names = [n for n in args.compare if n != final] + [final]
+    if not args.robustness_only:
+        episodes = chosen_episodes()
+        train_walkforward([get_experiment(n) for n in names], "deploy", args.seeds, args.jobs, episodes=episodes)
+        official_evaluation(final, num_episodes=args.episodes, render=not args.no_render)
+    test_robustness(names)
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="reinforcement-learning", description=__doc__)
     sub = parser.add_subparsers(dest="command", required=True)
@@ -106,6 +120,15 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--role", choices=["selection", "secondary"], default="selection")
     p.add_argument("--ensemble", nargs="*", default=None, help="Configurations dont on évalue l'ensemble des seeds")
     p.set_defaults(func=_cmd_wf_report)
+
+    p = sub.add_parser("wf-final", help="Ré-entraîne (deploy) la sélection walk-forward, évalue l'ensemble, robustesse test")
+    p.add_argument("--compare", nargs="*", default=["baseline", "p4_turn10"], help="Configurations de comparaison")
+    p.add_argument("--seeds", type=int, nargs="+", default=list(range(10)))
+    p.add_argument("--jobs", type=int, default=10)
+    p.add_argument("--episodes", type=int, default=10)
+    p.add_argument("--no-render", action="store_true")
+    p.add_argument("--robustness-only", action="store_true")
+    p.set_defaults(func=_cmd_wf_final)
 
     p = sub.add_parser("robustness", help="Analyse de robustesse a posteriori -> eval/robustness_analysis.md")
     p.set_defaults(func=_cmd_robustness)
