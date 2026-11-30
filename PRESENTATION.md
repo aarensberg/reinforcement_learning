@@ -25,7 +25,7 @@ title: DQN BTC/USDT — généraliser sans regarder le test
 
 ---
 
-# v1 : baseline et diagnostic (1.5 min)
+# v1 : baseline et diagnostic (1 min)
 
 ![w:900](results/figures/learning_curves.png)
 
@@ -58,7 +58,7 @@ title: DQN BTC/USDT — généraliser sans regarder le test
 
 ---
 
-# v2 : le biais directionnel disparaît (1.5 min)
+# v2 : le biais directionnel disparaît (1 min)
 
 ![w:620](results/walkforward/figures/selection_regime_dependence.png)
 
@@ -92,7 +92,7 @@ title: DQN BTC/USDT — généraliser sans regarder le test
 
 ![w:900](results/walkforward/figures/test_equity_v2.png)
 
-- CSV : **+1.985 %** (marché +21.12 %), DD 7.5 % (buy & hold 7.7 %)
+- CSV : **+1.985 %** (marché +21.12 %) ; rejeu de l'ensemble (position initiale 0) : +2.3 %, DD 7.5 % (buy & hold 7.7 %)
 - **Non validé** : seeds w6 +6.3 % contre +12.2 % pour la baseline v2 (écart IC [−19.8 ; +7.1])
 - Gain v1 → v2 non probant (déclaré avant) : neutralisation dans un mois haussier
 

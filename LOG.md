@@ -761,7 +761,7 @@ fichiers, commandes, résultat observé.
   propre au modèle, insensible à la direction (cas observé).
 - **N4** : les 10 rendus v1 sont déplacés de `eval/render_logs/` vers `eval/v1/render_logs/` (non
   versionnés) ; `eval/render_logs/` ne contient plus que les 10 rendus v2.
-- **N5** : `PRESENTATION.md` converti en diapositives Marp (10 diapositives, 5 figures du dépôt).
+- **N5** : `PRESENTATION.md` converti en diapositives Marp (10 diapositives, 4 figures du dépôt).
 - **N6** : figure des scores régénérée avec la mention « cash strategy: S = 0 » ; pas de bande
   d'incertitude (IC dans `selection_score_uncertainty.csv`, signalé dans le README).
 - **N7** : tests ajoutés pour `wf_stats` (score_rows = score_table, bootstrap apparié, détection
@@ -780,3 +780,21 @@ fichiers, commandes, résultat observé.
   `selection_selection.csv`, ensembles, symétrie et valeurs des hypothèses inchangés (diff git vide) ;
   seuls les libellés, la colonne `n_valid_draws` et la figure des scores changent.
 - **Commandes** : `uv run pytest` → 58 passed ; `uv run ruff check .` → All checks passed.
+
+## 2026-11-30 — E27 : Relecture indépendante n°3 (confirmation finale)
+
+- **Verdict du relecteur** : aucun défaut BLOCKING ni MAJOR ; N1-N11 tous corrigés (preuves :
+  `git show 4872705 --stat`, `git diff 05620c1 HEAD` vide pour la décision, la sélection, les
+  ensembles, la symétrie et l'incertitude du score ; aucun fichier de `eval/` ni `models/` modifié
+  depuis 9123043 ; dispersions ensemble/modèle seul recalculées) ; conformité intégrale au sujet
+  confirmée ; le test n'a servi à aucune décision (ordre décision 05620c1 → secondaire 18125a6 →
+  test 9123043 inchangé).
+- **3 points MINOR corrigés** :
+  1. E26 annonçait « 5 figures » (4 en réalité, corrigé) et omettait que la régénération sans
+     `--freeze` a retiré le bloc `decision` de `selection_report.json` ; sans conséquence :
+     `results/walkforward/final_decision.json` (inchangé depuis 05620c1) fait foi.
+  2. Durées des diapositives ramenées à 9.5 min (limite 10 min).
+  3. Diapositive « Test » : le drawdown 7.5 % est attribué au rejeu de l'ensemble avec position
+     initiale 0 (+2.3 %), distinct du CSV officiel (+1.985 %, positions initiales aléatoires).
+- **État final** : `uv run pytest` → 58 passed ; `uv run ruff check .` → All checks passed ;
+  arbre git propre après ce commit.
