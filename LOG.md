@@ -615,3 +615,43 @@ fichiers, commandes, résultat observé.
   configuration inéligible et nombre de seeds ; décision figée non écrasable ; `EnsembleAgent.load` ;
   reprise refusée si configuration différente ; scaler de déploiement = fenêtre 2025-08-17 → 2026-08-17.
 - **Commandes** : `uv run pytest` → 55 passed ; `uv run ruff check .` → All checks passed.
+
+## 2026-11-30 — E22 : Re-sélection à 10 seeds et décision figée (aucun accès au test)
+
+- **Commandes** : `uv run reinforcement-learning wf-train w6_expcost w7_explore baseline p4_turn10 --role selection --seeds 3 4 5 6 7 8 9 --jobs 10`
+  (280 runs) puis `uv run reinforcement-learning wf-report w6_expcost w7_explore baseline p4_turn10 --role selection --require-seeds 10 --freeze --diagnostics --ensemble w6_expcost w7_explore baseline p4_turn10`.
+  Note : ces runs ont démarré avant le commit 8c78556 (pas de hash git dans leur `summary.json`) ;
+  le code d'entraînement n'a pas changé entre-temps (refactorisations sans effet, vérifiées par tests).
+- **Décision figée** (`results/walkforward/final_decision.json`, commit 8c78556) : **`w6_expcost` à
+  15 épisodes** ; références : `w7_explore` 20, `p4_turn10` 25, `baseline` 10 (éligible à 147
+  trades/mois). Avec 10 seeds, e* de w6 passe de 25 (criblage, 3 seeds) à 15 : la courbe S(e) est
+  plate à ±0.02 près, e* n'est pas un paramètre identifiable (voir `figures/selection_scores.png`).
+- **Résultats (10 folds de sélection × 10 seeds, à e*)** :
+
+  | config | S [IC 95 %] | P(1er) | R moyen/mois [IC] | expo. nette | pente/marché | corr. expo./tendance train | DD max | trades |
+  |---|---|---|---|---|---|---|---|---|
+  | w6_expcost | −0.079 [−0.120 ; −0.051] | 0.66 | +0.3 % [−1.3 ; +2.1] | +0.04 | +0.16 | +0.14 | 9.5 % | 78 |
+  | w7_explore | −0.084 [−0.119 ; −0.060] | 0.34 | −0.1 % [−1.3 ; +1.2] | +0.01 | +0.07 | +0.32 | 9.9 % | 82 |
+  | p4_turn10 | −0.191 [−0.273 ; −0.107] | 0 | +1.3 % [−4.6 ; +7.9] | +0.68 | +1.17 | +0.93 | 17.6 % | 97 |
+  | baseline | −0.225 [−0.321 ; −0.130] | 0 | −3.3 % [−8.8 ; +2.3] | +0.70 | +0.71 | +0.47 | 16.7 % | 147 |
+  | cash | 0 | — | 0 | 0 | 0 | — | 0 | 0 |
+  | buy & hold | −0.152 | — | +0.3 % [−4.5 ; +5.7] | +1 | 1 | — | 12.2 % | 0 |
+
+  Ensemble (moyenne des Q des 10 seeds) sur les mêmes folds : w6 R +1.3 % (σ folds 4.6 %, DD 6.7 %,
+  expo. +0.10, 38 trades) ; w7 +2.5 % ; p4_turn10 +2.9 % (σ 10.5 %, expo. +0.52) ; baseline +0.6 %
+  (σ 14.3 %, expo. +0.78). Estimations optimistes : mêmes folds que la sélection.
+- **Interprétation (sans test)** :
+  1. **Biais directionnel persistant : réduit.** Exposition nette moyenne +0.04 contre +0.70
+     (baseline) ; l'exposition ne suit plus la tendance de la fenêtre d'entraînement (corr. +0.14
+     contre +0.93 pour p4_turn10) ; pente du rendement sur le marché 0.16 contre 0.71-1.17.
+  2. **Pas de capacité de timing démontrée.** Test de symétrie : rejoué sur le mois miroir, un
+     modèle garde à peu près la même exposition (corr. réel/miroir +0.95 pour w6, +0.99 baseline) :
+     l'exposition de chaque modèle est un biais propre à ce modèle (seed, fold), insensible à la
+     direction des prix. Les mécanismes symétriques rendent ces biais **aléatoires et centrés** au
+     lieu de systématiques ; l'ensemble les moyenne (σ entre folds 4.6 % contre 7.4 % par seed).
+  3. **Aucun gain de rendement significatif** : R moyen de w6 ≈ 0, IC contenant 0 ; aucune
+     configuration n'atteint le score du cash (S = 0). Le résultat positif de la v2 porte sur le
+     risque (drawdown 9.5 % contre 16.7 %, dépendance au régime) et non sur la performance.
+  4. w6 et w7 sont indiscernables (w7 = w4 + ε plancher, placebo E20) ; la règle désigne w6.
+- **Suite pré-enregistrée** : folds secondaires (w6, baseline, p4_turn10 ; 10 seeds) et hypothèses
+  H1-H5, puis déploiement et évaluation officielle unique sur le test.

@@ -134,7 +134,7 @@ def plot_scores(scores: pd.DataFrame, path: Path) -> None:
                 markersize=4, label=name)
     ax.set_xticks(EPISODE_GRID)
     ax.set_xlabel("training episodes (missing point = ineligible, > 150 trades/month)", fontsize=8, color=MUTED)
-    ax.set_title("Pre-registered walk-forward score S (selection folds)", fontsize=10, loc="left", color=TEXT)
+    ax.set_title("Pre-registered walk-forward score S (selection folds; cash strategy: S = 0)", fontsize=10, loc="left", color=TEXT)
     ax.legend(fontsize=7, frameon=False, loc="upper left", bbox_to_anchor=(1.01, 1.0))
     _style(ax)
     fig.tight_layout()
