@@ -2,8 +2,8 @@
 
 Générée par `uv run reinforcement-learning robustness` (`src/reinforcement_learning/robustness.py`).
 Aucun modèle n'a été modifié ni choisi à partir du test : on rejoue les checkpoints `best.pt` déjà
-sélectionnés sur la validation. Données brutes : `eval/robustness_metrics.csv`,
-`eval/robustness_regimes.csv`, `eval/robustness_rally.csv`, `eval/robustness_normalization_audit.json`.
+sélectionnés sur la validation. Données brutes : `eval/v1/robustness_metrics.csv`,
+`eval/v1/robustness_regimes.csv`, `eval/v1/robustness_rally.csv`, `eval/v1/robustness_normalization_audit.json`.
 
 ## Définitions
 
@@ -16,7 +16,7 @@ sélectionnés sur la validation. Données brutes : `eval/robustness_metrics.csv
   validation. Baseline « de référence » (même règle que l'agent soumis) : seed 5.
 - **Agent final** = configuration `p4_turn10` (baseline + z-score des features ajusté sur le train +
   récompense ×100 + pénalité de rotation 0.10 % × |Δposition|), 10 seeds ; **agent soumis** = seed
-  7 (`models/final/`).
+  7 (`models/v1_final/`).
 - **Buy & hold** = position 1 constante (déterministe : pas d'écart-type).
 - Rejeu glouton avec position initiale 0 (le CSV officiel tire la position initiale au hasard :
   écart ≤ 1.2 point). Écarts-types = entre seeds ; IC 95 % = bootstrap percentile de la moyenne

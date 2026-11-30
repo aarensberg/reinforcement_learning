@@ -99,6 +99,7 @@ def fit_agent(
     """Boucle DQN commune. Les épisodes alternent entre les séries de `train_frames` (série réelle
     puis série miroir si augmentation). Validation gloutonne tous les `eval_every` épisodes ;
     checkpoints aux épisodes `checkpoint_episodes` ; meilleur checkpoint de validation si `save_best`."""
+    out_dir.mkdir(parents=True, exist_ok=True)
     set_global_seeds(seed)
     positions = list(cfg.positions)
     envs = [make_env(f, positions, max_episode_duration=cfg.train.max_episode_duration) for f in train_frames]

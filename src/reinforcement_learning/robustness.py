@@ -14,7 +14,7 @@ import numpy as np
 import pandas as pd
 
 from .agent import DQNAgent
-from .config import EVAL_DIR, EVAL_START, MODELS_DIR, TRADING_FEES, VAL_START, ExperimentConfig
+from .config import EVAL_START, TRADING_FEES, V1_EVAL_DIR, V1_MODEL_DIR, VAL_START, ExperimentConfig
 from .data import load_market_data, split_data, train_start
 from .env import make_env
 from .evaluation import HOURS_PER_YEAR, ConstantPositionAgent, max_drawdown, run_episode
@@ -183,7 +183,7 @@ def normalization_audit(cfg: ExperimentConfig) -> dict:
     raw = load_market_data(cfg.history_years)
     data = prepare_data(cfg, raw)
     cols = [c for c in feature_columns(data.splits.test) if not c.startswith("dynamic")]
-    saved = FeatureScaler.load(MODELS_DIR / "final" / "scaler.json")
+    saved = FeatureScaler.load(V1_MODEL_DIR / "scaler.json")
     start = train_start(cfg.history_years)
 
     def fit_from(raw_frame: pd.DataFrame) -> FeatureScaler:
@@ -227,11 +227,11 @@ def normalization_audit(cfg: ExperimentConfig) -> dict:
 
 
 # ----------------------------------------------------------------------------- rendu
-def _pct(x: float, digits: int = 1) -> str:
+def fmt_pct(x: float, digits: int = 1) -> str:
     return "n/a" if pd.isna(x) else f"{100 * x:+.{digits}f} %"
 
 
-def _fmt_ci(values: pd.Series, pct: bool = True, digits: int = 1) -> str:
+def fmt_ci(values: pd.Series, pct: bool = True, digits: int = 1) -> str:
     lo, hi = bootstrap_ci(values.to_numpy())
     f = (lambda v: f"{100 * v:+.{digits}f}") if pct else (lambda v: f"{v:.{digits}f}")
     unit = " %" if pct else ""
@@ -252,12 +252,12 @@ def _seed_table(df: pd.DataFrame) -> str:
     sep = "|---" * (len(METRIC_COLS) + 1) + "|"
     lines = [header, sep]
     for _, r in df.iterrows():
-        cells = [_pct(r[c]) if p else f"{r[c]:.2f}" for c, _, p in METRIC_COLS]
+        cells = [fmt_pct(r[c]) if p else f"{r[c]:.2f}" for c, _, p in METRIC_COLS]
         lines.append(f"| {int(r['seed'])} | " + " | ".join(cells) + " |")
     return "\n".join(lines)
 
 
-def build_robustness(out_md: Path = EVAL_DIR / "robustness_analysis.md") -> dict:
+def build_robustness(out_md: Path = V1_EVAL_DIR / "robustness_analysis.md") -> dict:
     """Rejoue les agents, calcule toutes les métriques et écrit le rapport + CSV associés."""
     runs = [replay_run(d) for exp in (BASELINE_EXP, FINAL_EXP) for d in seed_dirs(exp)]
     bh = replay_buy_and_hold()
@@ -274,11 +274,11 @@ def build_robustness(out_md: Path = EVAL_DIR / "robustness_analysis.md") -> dict
     metrics = pd.DataFrame(rows)
     regimes_df = pd.concat(regimes, ignore_index=True)
     windows_df = pd.DataFrame(windows)
-    metrics.to_csv(EVAL_DIR / "robustness_metrics.csv", index=False)
-    regimes_df.to_csv(EVAL_DIR / "robustness_regimes.csv", index=False)
-    windows_df.to_csv(EVAL_DIR / "robustness_rally.csv", index=False)
-    audit = normalization_audit(ExperimentConfig.load(MODELS_DIR / "final" / "config.json"))
-    (EVAL_DIR / "robustness_normalization_audit.json").write_text(json.dumps(audit, indent=2))
+    metrics.to_csv(V1_EVAL_DIR / "robustness_metrics.csv", index=False)
+    regimes_df.to_csv(V1_EVAL_DIR / "robustness_regimes.csv", index=False)
+    windows_df.to_csv(V1_EVAL_DIR / "robustness_rally.csv", index=False)
+    audit = normalization_audit(ExperimentConfig.load(V1_MODEL_DIR / "config.json"))
+    (V1_EVAL_DIR / "robustness_normalization_audit.json").write_text(json.dumps(audit, indent=2))
 
     test = metrics[metrics.split == "test"]
     base, fin = test[test.agent == BASELINE_EXP], test[test.agent == FINAL_EXP]
@@ -313,8 +313,8 @@ def render_markdown(metrics, regimes, windows, audit, s) -> str:
         "",
         "Générée par `uv run reinforcement-learning robustness` (`src/reinforcement_learning/robustness.py`).",
         "Aucun modèle n'a été modifié ni choisi à partir du test : on rejoue les checkpoints `best.pt` déjà",
-        "sélectionnés sur la validation. Données brutes : `eval/robustness_metrics.csv`,",
-        "`eval/robustness_regimes.csv`, `eval/robustness_rally.csv`, `eval/robustness_normalization_audit.json`.",
+        "sélectionnés sur la validation. Données brutes : `eval/v1/robustness_metrics.csv`,",
+        "`eval/v1/robustness_regimes.csv`, `eval/v1/robustness_rally.csv`, `eval/v1/robustness_normalization_audit.json`.",
         "",
         "## Définitions",
         "",
@@ -327,7 +327,7 @@ def render_markdown(metrics, regimes, windows, audit, s) -> str:
         f"  validation. Baseline « de référence » (même règle que l'agent soumis) : seed {s['baseline_reference_seed']}.",
         "- **Agent final** = configuration `p4_turn10` (baseline + z-score des features ajusté sur le train +",
         "  récompense ×100 + pénalité de rotation 0.10 % × |Δposition|), 10 seeds ; **agent soumis** = seed",
-        f"  {s['final_submitted_seed']} (`models/final/`).",
+        f"  {s['final_submitted_seed']} (`models/v1_final/`).",
         "- **Buy & hold** = position 1 constante (déterministe : pas d'écart-type).",
         "- Rejeu glouton avec position initiale 0 (le CSV officiel tire la position initiale au hasard :",
         "  écart ≤ 1.2 point). Écarts-types = entre seeds ; IC 95 % = bootstrap percentile de la moyenne",
@@ -345,23 +345,23 @@ def render_markdown(metrics, regimes, windows, audit, s) -> str:
         "|---|---|---|---|---|",
     ]
     for col, label, pct in METRIC_COLS:
-        sub_v = _pct(sub[col]) if pct else f"{sub[col]:.2f}"
-        bh_v = _pct(bh[col]) if pct else ("n/a" if pd.isna(bh[col]) else f"{bh[col]:.2f}")
-        lines.append(f"| {label} | {_fmt_ci(base[col], pct)} | {_fmt_ci(fin[col], pct)} | {sub_v} | {bh_v} |")
+        sub_v = fmt_pct(sub[col]) if pct else f"{sub[col]:.2f}"
+        bh_v = fmt_pct(bh[col]) if pct else ("n/a" if pd.isna(bh[col]) else f"{bh[col]:.2f}")
+        lines.append(f"| {label} | {fmt_ci(base[col], pct)} | {fmt_ci(fin[col], pct)} | {sub_v} | {bh_v} |")
     lo, hi = s["final_minus_baseline_ci95"]
     lines += [
         "",
-        (f"**Écart agent final − baseline (rendement test moyen)** : {_pct(s['final_minus_baseline'])} "
-        f"(IC 95 % bootstrap [{_pct(lo)} ; {_pct(hi)}], t de Welch = {s['welch_t']:.2f})."),
+        (f"**Écart agent final − baseline (rendement test moyen)** : {fmt_pct(s['final_minus_baseline'])} "
+        f"(IC 95 % bootstrap [{fmt_pct(lo)} ; {fmt_pct(hi)}], t de Welch = {s['welch_t']:.2f})."),
         "",
     ]
     if underperforms:
         lines += [
             "> **L'amélioration n'est pas validée sur le test** : la configuration finale sous-performe la",
-            (f"> baseline en moyenne sur les seeds ({_pct(s['final_config_mean_test_return'])} contre "
-            f"{_pct(s['baseline_mean_test_return'])}). Le gain mesuré en validation ne se transfère pas."),
-            f"> La comparaison agent soumis (seed {s['final_submitted_seed']}, {_pct(sub['return'])}) vs baseline de référence",
-            f"> (seed {s['baseline_reference_seed']}, {_pct(ref['return'])}) est favorable mais repose sur un seul tirage par",
+            (f"> baseline en moyenne sur les seeds ({fmt_pct(s['final_config_mean_test_return'])} contre "
+            f"{fmt_pct(s['baseline_mean_test_return'])}). Le gain mesuré en validation ne se transfère pas."),
+            f"> La comparaison agent soumis (seed {s['final_submitted_seed']}, {fmt_pct(sub['return'])}) vs baseline de référence",
+            f"> (seed {s['baseline_reference_seed']}, {fmt_pct(ref['return'])}) est favorable mais repose sur un seul tirage par",
             "> configuration et ne doit pas être présentée comme une validation.",
             "",
         ]
@@ -377,8 +377,8 @@ def render_markdown(metrics, regimes, windows, audit, s) -> str:
         b, f = m[m.agent == BASELINE_EXP], m[m.agent == FINAL_EXP]
         h = m[m.agent == "buy & hold"].iloc[0]
         lines.append(
-            f"| {split} | {_pct(h['market_return'])} | {_fmt_ci(b['return'])} | {_fmt_ci(f['return'])} | "
-            f"{_pct(h['return'])} | {_pct(b['time_short'].mean(), 0)} | {_pct(f['time_short'].mean(), 0)} |"
+            f"| {split} | {fmt_pct(h['market_return'])} | {fmt_ci(b['return'])} | {fmt_ci(f['return'])} | "
+            f"{fmt_pct(h['return'])} | {fmt_pct(b['time_short'].mean(), 0)} | {fmt_pct(f['time_short'].mean(), 0)} |"
         )
     lines += ["", "Le rendement « train » est obtenu en rejouant la politique gloutonne sur la période",
               "d'entraînement elle-même (mesure de mémorisation, pas de généralisation).", ""]
@@ -396,9 +396,9 @@ def render_markdown(metrics, regimes, windows, audit, s) -> str:
             continue
         b, f, h = r[r.agent == BASELINE_EXP], r[r.agent == FINAL_EXP], r[r.agent == "buy & hold"].iloc[0]
         lines.append(
-            f"| {regime} | {int(h['days'])} | {_pct(h['market_logret'])} | {_fmt_ci(b['agent_logret'])} | "
-            f"{_fmt_ci(f['agent_logret'])} | {_pct(h['agent_logret'])} | {b['net_exposure'].mean():+.2f} | "
-            f"{f['net_exposure'].mean():+.2f} | {_pct(b['contrib_short'].mean())} | {_pct(f['contrib_short'].mean())} |"
+            f"| {regime} | {int(h['days'])} | {fmt_pct(h['market_logret'])} | {fmt_ci(b['agent_logret'])} | "
+            f"{fmt_ci(f['agent_logret'])} | {fmt_pct(h['agent_logret'])} | {b['net_exposure'].mean():+.2f} | "
+            f"{f['net_exposure'].mean():+.2f} | {fmt_pct(b['contrib_short'].mean())} | {fmt_pct(f['contrib_short'].mean())} |"
         )
 
     # Hausse du 19 au 21 août.
@@ -413,24 +413,24 @@ def render_markdown(metrics, regimes, windows, audit, s) -> str:
         "",
         "### 4.1 Sur tout le test",
         "",
-        f"- Agent final : log-rendement total {_fmt_ci(fin_total)}, dont short {_fmt_ci(fin['contrib_short'])},",
-        f"  long {_fmt_ci(fin['contrib_long'])} (flat = 0 par construction, hors frais d'entrée).",
-        f"- Baseline : total {_fmt_ci(base['total_logret'])}, dont short {_fmt_ci(base['contrib_short'])},",
-        f"  long {_fmt_ci(base['contrib_long'])}.",
-        (f"- Agent soumis (seed {s['final_submitted_seed']}) : total {_pct(sub['total_logret'])}, short "
-        f"{_pct(sub['contrib_short'])}, long {_pct(sub['contrib_long'])}, {_pct(sub['time_short'], 0)} du temps à découvert."),
+        f"- Agent final : log-rendement total {fmt_ci(fin_total)}, dont short {fmt_ci(fin['contrib_short'])},",
+        f"  long {fmt_ci(fin['contrib_long'])} (flat = 0 par construction, hors frais d'entrée).",
+        f"- Baseline : total {fmt_ci(base['total_logret'])}, dont short {fmt_ci(base['contrib_short'])},",
+        f"  long {fmt_ci(base['contrib_long'])}.",
+        (f"- Agent soumis (seed {s['final_submitted_seed']}) : total {fmt_pct(sub['total_logret'])}, short "
+        f"{fmt_pct(sub['contrib_short'])}, long {fmt_pct(sub['contrib_long'])}, {fmt_pct(sub['time_short'], 0)} du temps à découvert."),
         "",
         f"### 4.2 Hausse du {RALLY_START:%Y-%m-%d} au 2026-08-21 inclus ({int(wh['hours'])} h)",
         "",
         "| Agent | Marché (log) | Agent (log) | Contrib. short | Contrib. long | % short | Expo. nette | Trades |",
         "|---|---|---|---|---|---|---|---|",
-        (f"| Baseline (10 seeds) | {_pct(wh['market_logret'])} | {_fmt_ci(wb['agent_logret'])} | {_fmt_ci(wb['contrib_short'])} | "
-        f"{_fmt_ci(wb['contrib_long'])} | {_pct(wb['time_short'].mean(), 0)} | {wb['net_exposure'].mean():+.2f} | {wb['trades'].mean():.1f} |"),
-        (f"| Agent final (10 seeds) | {_pct(wh['market_logret'])} | {_fmt_ci(wf['agent_logret'])} | {_fmt_ci(wf['contrib_short'])} | "
-        f"{_fmt_ci(wf['contrib_long'])} | {_pct(wf['time_short'].mean(), 0)} | {wf['net_exposure'].mean():+.2f} | {wf['trades'].mean():.1f} |"),
-        (f"| Agent soumis (seed {s['final_submitted_seed']}) | {_pct(wh['market_logret'])} | {_pct(ws['agent_logret'])} | "
-        f"{_pct(ws['contrib_short'])} | {_pct(ws['contrib_long'])} | {_pct(ws['time_short'], 0)} | {ws['net_exposure']:+.2f} | {int(ws['trades'])} |"),
-        f"| Buy & hold | {_pct(wh['market_logret'])} | {_pct(wh['agent_logret'])} | — | {_pct(wh['contrib_long'])} | 0 % | +1.00 | 0 |",
+        (f"| Baseline (10 seeds) | {fmt_pct(wh['market_logret'])} | {fmt_ci(wb['agent_logret'])} | {fmt_ci(wb['contrib_short'])} | "
+        f"{fmt_ci(wb['contrib_long'])} | {fmt_pct(wb['time_short'].mean(), 0)} | {wb['net_exposure'].mean():+.2f} | {wb['trades'].mean():.1f} |"),
+        (f"| Agent final (10 seeds) | {fmt_pct(wh['market_logret'])} | {fmt_ci(wf['agent_logret'])} | {fmt_ci(wf['contrib_short'])} | "
+        f"{fmt_ci(wf['contrib_long'])} | {fmt_pct(wf['time_short'].mean(), 0)} | {wf['net_exposure'].mean():+.2f} | {wf['trades'].mean():.1f} |"),
+        (f"| Agent soumis (seed {s['final_submitted_seed']}) | {fmt_pct(wh['market_logret'])} | {fmt_pct(ws['agent_logret'])} | "
+        f"{fmt_pct(ws['contrib_short'])} | {fmt_pct(ws['contrib_long'])} | {fmt_pct(ws['time_short'], 0)} | {ws['net_exposure']:+.2f} | {int(ws['trades'])} |"),
+        f"| Buy & hold | {fmt_pct(wh['market_logret'])} | {fmt_pct(wh['agent_logret'])} | — | {fmt_pct(wh['contrib_long'])} | 0 % | +1.00 | 0 |",
         "",
         f"Part de la perte totale de l'agent final concentrée sur ces 3 jours : "
         f"{wf['agent_logret'].mean() / fin_total.mean():.0%} (rapport des moyennes de log-rendements)."

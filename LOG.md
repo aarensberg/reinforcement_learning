@@ -581,3 +581,37 @@ fichiers, commandes, résultat observé.
      probabilité d'être premier ; régression de l'exposition nette par fold sur la tendance de la
      fenêtre d'entraînement ; test de symétrie : rejouer chaque checkpoint sur le mois de validation
      **miroir** (sans ré-entraînement) — une politique symétrique devrait inverser son exposition.
+
+## 2026-11-30 — E21 : Corrections issues de la relecture n°1 (code, archivage v1, tests)
+
+- **Bloquant 1 (écrasement de la v1)** : livrables v1 déplacés avec `git mv` dans `eval/v1/`
+  (CSV soumis v1, `final_summary.json`, analyse de robustesse v1 et ses CSV/JSON) et
+  `models/v1_final/` ; les commandes v1 (`final`, `robustness`) écrivent désormais dans ces dossiers
+  (`V1_EVAL_DIR`, `V1_MODEL_DIR`). Vérification : `uv run reinforcement-learning robustness`
+  régénère `eval/v1/robustness_analysis.md` à l'identique, hormis les chemins cités (3 lignes).
+  `models/final/` et `eval/` (racine) sont réservés à la v2.
+- **Majeur 4 (re-sélection non sécurisée)** : `select(scores, required_seeds)` lève une erreur si
+  une configuration n'a pas exactement le nombre de seeds requis ; `freeze_decision` écrit
+  `results/walkforward/final_decision.json` (configuration finale, nombres d'épisodes, éligibilité,
+  seeds, commit) et refuse de l'écraser ; `final_name` et `chosen_episodes` lisent ce fichier.
+- **Majeur 5 (baseline au bord de l'inéligibilité)** : configuration sans e éligible exclue de la
+  sélection et figée à 30 épisodes pour les comparaisons (plus de e = 5 silencieux).
+- **Majeur 6 (ensemble non évalué)** : `ensemble_fold_metrics` n'utilise que les runs terminés
+  (`summary.json`) ; l'ensemble sera évalué sur les folds de sélection et secondaires avant le test.
+- **Diagnostics ajoutés** (`wf_stats.py`) : bootstrap apparié folds × seeds du score (IC 95 %,
+  probabilité d'être premier), hypothèses H1-H5 des folds secondaires, corrélation exposition
+  nette / tendance de la fenêtre d'entraînement, test de symétrie sur le mois de validation miroir.
+- **Mineurs** : reprise d'un run refusée si la configuration enregistrée diffère ; hash git dans
+  chaque `summary.json` walk-forward ; exactement 10 seeds exigés au déploiement ; plus de « 10
+  seeds » ni de nom de baseline codés en dur dans le rapport final ; cache de l'historique étendu
+  revalidé à chaque lecture ; liste des 25 heures comblées versionnée
+  (`results/walkforward/extended_history_filled_hours.json`) ; imports privés supprimés
+  (`history`, `features_for`, `fmt_ci`, `fmt_pct` publics).
+- **Erreur introduite puis corrigée** : en renommant `_pct` en `pct`, la fonction était masquée par
+  une variable booléenne locale `pct` (TypeError) → renommée `fmt_pct`.
+- **Tests ajoutés (55 au total)** : alternance réel/miroir et pénalité d'exposition dans `fit_agent` ;
+  la validation ne consomme aucun aléa (checkpoint e de la sélection identique, poids égaux, à un
+  entraînement sans validation : base de l'équivalence sélection → déploiement) ; `select` avec
+  configuration inéligible et nombre de seeds ; décision figée non écrasable ; `EnsembleAgent.load` ;
+  reprise refusée si configuration différente ; scaler de déploiement = fenêtre 2025-08-17 → 2026-08-17.
+- **Commandes** : `uv run pytest` → 55 passed ; `uv run ruff check .` → All checks passed.

@@ -14,7 +14,7 @@ import numpy as np
 import pandas as pd
 
 from .agent import DQNAgent
-from .config import EVAL_DIR, MODELS_DIR, RESULTS_DIR, ExperimentConfig
+from .config import RESULTS_DIR, V1_EVAL_DIR, V1_MODEL_DIR, ExperimentConfig
 from .env import make_env
 from .evaluation import ConstantPositionAgent, RandomAgent, evaluate_agent, run_episode
 from .train import prepare_data, set_global_seeds, validation_start_position
@@ -202,7 +202,7 @@ def final_evaluation(name: str, num_episodes: int = 10, render: bool = True, bas
     """Copie le modèle final dans models/final et produit eval/evaluation_results.csv."""
     run = select_final_run(name)
     cfg = ExperimentConfig.load(run / "config.json")
-    final_dir = MODELS_DIR / "final"
+    final_dir = V1_MODEL_DIR
     final_dir.mkdir(parents=True, exist_ok=True)
     for fname in ("best.pt", "best.json", "config.json", "scaler.json", "summary.json", "history.csv"):
         if (run / fname).exists():
@@ -211,12 +211,12 @@ def final_evaluation(name: str, num_episodes: int = 10, render: bool = True, bas
     data = prepare_data(cfg)
 
     # Environnement d'évaluation identique au notebook (position initiale aléatoire, verbose=1).
-    EVAL_DIR.mkdir(parents=True, exist_ok=True)
+    V1_EVAL_DIR.mkdir(parents=True, exist_ok=True)
     env_eval = make_env(data.splits.test, list(cfg.positions), verbose=1)
     set_global_seeds(0)
     df_results = evaluate_agent(
         agent, env_eval, num_episodes=num_episodes, render=render,
-        csv_path=EVAL_DIR / "evaluation_results.csv", renderer_logs_dir=EVAL_DIR / "render_logs",
+        csv_path=V1_EVAL_DIR / "evaluation_results.csv", renderer_logs_dir=V1_EVAL_DIR / "render_logs",
     )
 
     # Courbes de capital : agent final vs baseline (même protocole de sélection) vs buy & hold.
@@ -243,6 +243,6 @@ def final_evaluation(name: str, num_episodes: int = 10, render: bool = True, bas
         "final_curve_return": float(curves[next(iter(curves))]["valuation"].iloc[-1] / 1000 - 1),
         "baseline_curve_return": float(curves[f"baseline ({base_run.name})"]["valuation"].iloc[-1] / 1000 - 1),
     }
-    (EVAL_DIR / "final_summary.json").write_text(json.dumps(summary, indent=2))
+    (V1_EVAL_DIR / "final_summary.json").write_text(json.dumps(summary, indent=2))
     print(json.dumps(summary, indent=2))
     return df_results

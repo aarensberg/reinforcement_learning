@@ -31,6 +31,9 @@ DATA_DIR = PROJECT_ROOT / "data"
 RESULTS_DIR = PROJECT_ROOT / "results"
 EVAL_DIR = PROJECT_ROOT / "eval"
 MODELS_DIR = PROJECT_ROOT / "models"
+# Livrables du protocole v1 (fenêtre de validation unique), archivés et reproductibles (E20-E21).
+V1_EVAL_DIR = EVAL_DIR / "v1"
+V1_MODEL_DIR = MODELS_DIR / "v1_final"
 
 
 @dataclass

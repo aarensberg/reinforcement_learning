@@ -163,6 +163,7 @@ def split_data(df: pd.DataFrame, history_years: int = 1, check: bool = True) -> 
 # --- Historique étendu pour la validation walk-forward ----------------------------------
 EXTENDED_START = pd.Timestamp("2020-03-10", tz="UTC")
 MAX_FILL_HOURS = 6
+GAPS_RECORD = DATA_DIR.parent / "results" / "walkforward" / "extended_history_filled_hours.json"
 
 
 def fill_exchange_gaps(df: pd.DataFrame, start, end, max_gap: int = MAX_FILL_HOURS) -> tuple[pd.DataFrame, list[str]]:
@@ -197,7 +198,9 @@ def load_extended_history(data_dir: Path = DATA_DIR) -> pd.DataFrame:
     raw_path = data_dir / f"binance-BTCUSDT-1h-{EXTENDED_START:%Y%m%d}-{EVAL_END:%Y%m%d}-raw.pkl"
     filled_path = raw_path.with_name(raw_path.name.replace("-raw.pkl", "-filled.pkl"))
     if filled_path.exists():
-        return pd.read_pickle(filled_path)
+        filled = pd.read_pickle(filled_path)
+        validate_hourly(filled, EXTENDED_START, EVAL_END, "Extended history (gaps filled)")
+        return filled
     if raw_path.exists():
         raw = pd.read_pickle(raw_path)
     else:
@@ -207,6 +210,10 @@ def load_extended_history(data_dir: Path = DATA_DIR) -> pd.DataFrame:
     validate_hourly(filled, EXTENDED_START, EVAL_END, "Extended history (gaps filled)")
     _atomic_pickle(filled, filled_path)
     filled_path.with_suffix(".gaps.json").write_text(json.dumps(gaps, indent=2))
+    # Copie versionnée de la liste des heures comblées (traçabilité hors du dossier data/ ignoré).
+    GAPS_RECORD.parent.mkdir(parents=True, exist_ok=True)
+    GAPS_RECORD.write_text(json.dumps({"source": raw_path.name, "max_fill_hours": MAX_FILL_HOURS,
+                                       "filled_hours": gaps}, indent=2))
     return filled
 
 

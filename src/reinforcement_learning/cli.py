@@ -60,7 +60,8 @@ def _cmd_wf_train(args: argparse.Namespace) -> None:
 def _cmd_wf_report(args: argparse.Namespace) -> None:
     from .wf_report import build_wf_report
 
-    build_wf_report(args.experiments, role=args.role, ensemble_names=args.ensemble)
+    build_wf_report(args.experiments, role=args.role, ensemble_names=args.ensemble,
+                    required_seeds=args.require_seeds, freeze=args.freeze, diagnostics=args.diagnostics)
 
 
 def _cmd_wf_final(args: argparse.Namespace) -> None:
@@ -119,6 +120,9 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("experiments", nargs="+")
     p.add_argument("--role", choices=["selection", "secondary"], default="selection")
     p.add_argument("--ensemble", nargs="*", default=None, help="Configurations dont on évalue l'ensemble des seeds")
+    p.add_argument("--require-seeds", type=int, default=None, help="Refuse les configurations sans ce nombre de seeds")
+    p.add_argument("--freeze", action="store_true", help="Fige la décision dans final_decision.json (une seule fois)")
+    p.add_argument("--diagnostics", action="store_true", help="Bootstrap du score, symétrie, tendance d'entraînement")
     p.set_defaults(func=_cmd_wf_report)
 
     p = sub.add_parser("wf-final", help="Ré-entraîne (deploy) la sélection walk-forward, évalue l'ensemble, robustesse test")

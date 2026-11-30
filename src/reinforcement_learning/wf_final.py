@@ -2,7 +2,7 @@
 test, évaluation officielle (`evaluate_agent`) puis analyse de robustesse sur le test.
 
 Ce module n'effectue aucun choix : la configuration et e* sont lus dans
-`results/walkforward/selection_selection.csv` (sélection sur les folds, LOG E18)."""
+`results/walkforward/final_decision.json` (sélection sur les folds, LOG E18 et E20)."""
 
 from __future__ import annotations
 
@@ -22,15 +22,15 @@ from .features import FeatureScaler, add_features, feature_columns
 from .robustness import (
     RALLY_END,
     RALLY_START,
-    _fmt_ci,
-    _pct,
     bootstrap_diff_ci,
+    fmt_ci,
+    fmt_pct,
     regime_table,
     summarize,
     window_summary,
 )
 from .train import set_global_seeds
-from .walkforward import WF_DIR, _features, _history, fold_data, make_folds
+from .walkforward import WF_DIR, features_for, fold_data, history, load_decision, make_folds
 from .wf_report import chosen_episodes
 
 FINAL_MODEL_DIR = MODELS_DIR / "final"
@@ -44,21 +44,28 @@ def deploy_test_frame(cfg: ExperimentConfig) -> tuple[pd.DataFrame, FeatureScale
     """Features du test normalisées avec le scaler de la fenêtre de déploiement (train seul)."""
     deploy = make_folds("deploy")[0]
     data = fold_data(cfg, deploy)
-    feats = _features(cfg.feature_set, False)
+    feats = features_for(cfg.feature_set, False)
     test = feats.loc[(feats.index >= EVAL_START) & (feats.index < EVAL_END)].copy()
     validate_hourly(test, EVAL_START, EVAL_END, "Evaluation")
     return (data.scaler.transform(test) if data.scaler is not None else test), data.scaler
 
 
-def load_deploy_agents(name: str, episode: int, root: Path = WF_DIR) -> tuple[list[int], list[DQNAgent]]:
+N_DEPLOY_SEEDS = 10
+
+
+def load_deploy_agents(name: str, episode: int, root: Path = WF_DIR,
+                       expected: int = N_DEPLOY_SEEDS) -> tuple[list[int], list[DQNAgent]]:
+    """Charge les modèles de déploiement terminés ; exige exactement `expected` seeds."""
     dirs = sorted((root / name / "deploy").glob("seed_*"), key=lambda d: int(d.name.split("_")[1]))
-    paths = [(int(d.name.split("_")[1]), d / f"ckpt_e{episode:02d}.pt") for d in dirs]
-    paths = [(s, p) for s, p in paths if p.exists()]
+    paths = [(int(d.name.split("_")[1]), d / f"ckpt_e{episode:02d}.pt") for d in dirs if (d / "summary.json").exists()]
+    if len(paths) != expected:
+        raise RuntimeError(f"{name}: {len(paths)} finished deploy seeds, expected {expected}")
     return [s for s, _ in paths], [DQNAgent.load(p) for _, p in paths]
 
 
 def final_name(root: Path = WF_DIR) -> str:
-    return pd.read_csv(root / "selection_selection.csv")["experiment"].iloc[0]
+    """Configuration finale figée dans results/walkforward/final_decision.json (E20)."""
+    return load_decision(root)["final"]
 
 
 def official_evaluation(name: str | None = None, num_episodes: int = 10, render: bool = True,
@@ -80,7 +87,7 @@ def official_evaluation(name: str | None = None, num_episodes: int = 10, render:
         scaler.save(FINAL_MODEL_DIR / "scaler.json")
     (FINAL_MODEL_DIR / "selection.json").write_text(json.dumps(
         {"experiment": name, "episodes": episode, "seeds": seeds, "agent": "EnsembleAgent (mean Q over seeds)",
-         "selection": "results/walkforward/selection_selection.csv (LOG E18)"}, indent=2))
+         "selection": "results/walkforward/final_decision.json (LOG E18, E20)"}, indent=2))
 
     agent = EnsembleAgent.load([FINAL_MODEL_DIR / f"seed_{s}.pt" for s in seeds])
     EVAL_DIR.mkdir(parents=True, exist_ok=True)
@@ -95,7 +102,8 @@ def _replay(agent, test: pd.DataFrame, positions: list[float], initial=0) -> pd.
     return run_episode(agent, make_env(test, positions, initial_position=initial), positions).history
 
 
-def test_robustness(names: list[str], root: Path = WF_DIR, out_md: Path = EVAL_DIR / "robustness_analysis.md") -> dict:
+def test_robustness(names: list[str], root: Path = WF_DIR, out_md: Path = EVAL_DIR / "robustness_analysis.md",
+                    baseline: str = "baseline") -> dict:
     """Métriques test par seed et pour l'ensemble, buy & hold, régimes, hausse 19-21 août, audit."""
     episodes = chosen_episodes(root)
     rows, regimes, windows, ens_rows = [], [], [], []
@@ -131,7 +139,7 @@ def test_robustness(names: list[str], root: Path = WF_DIR, out_md: Path = EVAL_D
     windows_df.to_csv(EVAL_DIR / "robustness_rally.csv", index=False)
     audit = normalization_audit(names[-1], root)
     (EVAL_DIR / "robustness_normalization_audit.json").write_text(json.dumps(audit, indent=2))
-    out_md.write_text(render(names, episodes, per_seed, single, regimes_df, windows_df, audit))
+    out_md.write_text(render(names, episodes, per_seed, single, regimes_df, windows_df, audit, baseline))
     return {"audit": audit}
 
 
@@ -140,7 +148,7 @@ def normalization_audit(name: str, root: Path = WF_DIR) -> dict:
     cfg = ExperimentConfig.load(next((root / name / "deploy").glob("seed_*")) / "config.json")
     deploy = make_folds("deploy")[0]
     test, scaler = deploy_test_frame(cfg)
-    raw = _history()
+    raw = history()
     cols = [c for c in feature_columns(test)]
     perturbed = raw.copy()
     perturbed.loc[perturbed.index >= EVAL_START, ["open", "high", "low", "close", "volume"]] *= 1.5
@@ -166,7 +174,7 @@ def normalization_audit(name: str, root: Path = WF_DIR) -> dict:
 
     legacy = add_features(load_market_data(1), cfg.feature_set)
     legacy_test = legacy.loc[(legacy.index >= EVAL_START) & (legacy.index < EVAL_END), cols]
-    unscaled = _features(cfg.feature_set, False)
+    unscaled = features_for(cfg.feature_set, False)
     unscaled_test = unscaled.loc[(unscaled.index >= EVAL_START) & (unscaled.index < EVAL_END), cols]
     return {
         "experiment": name, "normalize": cfg.normalize, "mirror_augment": cfg.mirror_augment,
@@ -177,56 +185,57 @@ def normalization_audit(name: str, root: Path = WF_DIR) -> dict:
     }
 
 
-def render(names, episodes, per_seed, single, regimes, windows, audit) -> str:
+def render(names, episodes, per_seed, single, regimes, windows, audit, baseline) -> str:
     cols = [("return", "Rendement", True), ("sharpe", "Sharpe", False), ("max_drawdown", "Drawdown max", True),
             ("net_exposure", "Expo. nette", False), ("gross_exposure", "Expo. brute", False),
             ("time_long", "% long", True), ("time_short", "% short", True), ("time_flat", "% flat", True),
             ("trades", "Trades", False), ("turnover", "Turnover", False), ("pnl_per_trade_usd", "PnL/trade ($)", False),
             ("contrib_long", "Contrib. long", True), ("contrib_short", "Contrib. short", True)]
-    final, baseline = names[-1], names[0]
+    final = names[-1]
+    n_seeds = {n: int((per_seed.agent == n).sum()) for n in names}
     lines = [
         "# Analyse de robustesse sur le test — protocole walk-forward (v2)",
         "",
-        "Générée par `uv run reinforcement-learning wf-final --robustness-only` après le choix final. Le test n'a",
-        "servi à aucune décision (configuration et e* lus dans `results/walkforward/selection_selection.csv`).",
+        "Générée par `uv run reinforcement-learning wf-final` après le choix final. Le test n'a servi à aucune",
+        "décision (configuration et nombres d'épisodes lus dans `results/walkforward/final_decision.json`).",
         "Analyse v1 (protocole à fenêtre de validation unique) conservée dans `eval/v1/`.",
         "",
         "## Définitions",
         "",
         f"- **Baseline** = configuration `{baseline}` (DQN du TD3, features brutes du notebook, positions",
-        "  [−1, 0, 0.5, 1, 2], récompense log-rendement brute), même protocole que la finale : e* choisi par le",
-        f"  score walk-forward (e* = {episodes[baseline]}), ré-entraînée sur 2025-08-17 → 2026-08-17, 10 seeds.",
-        f"- **Agent final** = `{final}` (e* = {episodes[final]}), mêmes fenêtre et seeds ; **agent soumis** = ensemble",
-        "  des 10 seeds (moyenne des Q), `models/final/`.",
+        "  [−1, 0, 0.5, 1, 2], récompense log-rendement brute), même protocole que la finale : nombre d'épisodes",
+        f"  figé par le walk-forward ({episodes[baseline]}), ré-entraînée sur 2025-08-17 → 2026-08-17, {n_seeds[baseline]} seeds.",
+        f"- **Agent final** = `{final}` ({episodes[final]} épisodes), même fenêtre, {n_seeds[final]} seeds ; **agent soumis**",
+        f"  = ensemble des {n_seeds[final]} seeds (moyenne des Q), `models/final/`.",
         "- Autres configurations rapportées pour contexte : " + ", ".join(f"`{n}` (e* = {episodes[n]})" for n in names[1:-1]) + ".",
         "- Rejeu glouton, position initiale 0. Moyenne ± écart-type entre seeds [IC 95 % bootstrap].",
         "",
         "## 1. Synthèse test (2026-08-17 → 2026-09-17)",
         "",
-        "| Métrique | " + " | ".join(f"`{n}` (10 seeds)" for n in names) + " | " + " | ".join(f"`{n}` ensemble" for n in names) + " | Buy & hold |",
+        "| Métrique | " + " | ".join(f"`{n}` ({n_seeds[n]} seeds)" for n in names) + " | " + " | ".join(f"`{n}` ensemble" for n in names) + " | Buy & hold |",
         "|---" * (2 * len(names) + 2) + "|",
     ]
     for c, label, pct in cols:
-        cells = [_fmt_ci(per_seed.loc[per_seed.agent == n, c], pct) for n in names]
+        cells = [fmt_ci(per_seed.loc[per_seed.agent == n, c], pct) for n in names]
         for n in names:
             v = single.loc[single.agent == f"{n} (ensemble)", c].iloc[0]
-            cells.append(_pct(v) if pct else f"{v:.2f}")
+            cells.append(fmt_pct(v) if pct else f"{v:.2f}")
         v = single.loc[single.agent == "buy & hold", c].iloc[0]
-        cells.append(_pct(v) if pct else ("n/a" if pd.isna(v) else f"{v:.2f}"))
+        cells.append(fmt_pct(v) if pct else ("n/a" if pd.isna(v) else f"{v:.2f}"))
         lines.append(f"| {label} | " + " | ".join(cells) + " |")
     fin, base = per_seed[per_seed.agent == final]["return"], per_seed[per_seed.agent == baseline]["return"]
     lo, hi = bootstrap_diff_ci(fin.to_numpy(), base.to_numpy())
     verdict = ("**L'agent final sous-performe la baseline en moyenne sur les seeds : l'amélioration n'est pas validée sur le test.**"
                if fin.mean() < base.mean() else
                "L'agent final fait mieux que la baseline en moyenne sur les seeds ; l'écart doit être lu avec son IC.")
-    lines += ["", f"Écart final − baseline (moyenne des seeds) : {_pct(fin.mean() - base.mean())} (IC 95 % [{_pct(lo)} ; {_pct(hi)}]). {verdict}", ""]
+    lines += ["", f"Écart final − baseline (moyenne des seeds) : {fmt_pct(fin.mean() - base.mean())} (IC 95 % [{fmt_pct(lo)} ; {fmt_pct(hi)}]). {verdict}", ""]
 
     lines += ["## 2. Résultats par seed", ""]
     for n in names:
         d = per_seed[per_seed.agent == n]
         lines += [f"### `{n}`", "", "| seed | " + " | ".join(lbl for _, lbl, _ in cols) + " |", "|---" * (len(cols) + 1) + "|"]
         for _, r in d.iterrows():
-            lines.append(f"| {r['seed']} | " + " | ".join(_pct(r[c]) if p else f"{r[c]:.2f}" for c, _, p in cols) + " |")
+            lines.append(f"| {r['seed']} | " + " | ".join(fmt_pct(r[c]) if p else f"{r[c]:.2f}" for c, _, p in cols) + " |")
         lines.append("")
 
     lines += ["## 3. Performance par régime journalier (jour up/down si |log-rendement du marché| > 1 %)", "",
@@ -237,17 +246,17 @@ def render(names, episodes, per_seed, single, regimes, windows, audit) -> str:
             g = r[r.regime == regime]
             if g.empty:
                 continue
-            agent_cell = _fmt_ci(g["agent_logret"]) if len(g) > 1 else _pct(g["agent_logret"].iloc[0])
-            lines.append(f"| {agent} | {regime} | {int(g['days'].iloc[0])} | {_pct(g['market_logret'].iloc[0])} | "
-                         f"{agent_cell} | {g['net_exposure'].mean():+.2f} | {_pct(g['contrib_short'].mean())} |")
+            agent_cell = fmt_ci(g["agent_logret"]) if len(g) > 1 else fmt_pct(g["agent_logret"].iloc[0])
+            lines.append(f"| {agent} | {regime} | {int(g['days'].iloc[0])} | {fmt_pct(g['market_logret'].iloc[0])} | "
+                         f"{agent_cell} | {g['net_exposure'].mean():+.2f} | {fmt_pct(g['contrib_short'].mean())} |")
     lines += ["", f"## 4. Hausse du {RALLY_START:%Y-%m-%d} au 2026-08-21 inclus", "",
               "| Agent | Marché (log) | Agent (log) | Contrib. short | Contrib. long | % short | Expo. nette | Trades |",
               "|---|---|---|---|---|---|---|---|"]
     for agent in [*names, *[f"{n} (ensemble)" for n in names], "buy & hold"]:
         w = windows[windows.agent == agent]
-        agent_cell = _fmt_ci(w["agent_logret"]) if len(w) > 1 else _pct(w["agent_logret"].iloc[0])
-        lines.append(f"| {agent} | {_pct(w['market_logret'].iloc[0])} | {agent_cell} | {_pct(w['contrib_short'].mean())} | "
-                     f"{_pct(w['contrib_long'].mean())} | {_pct(w['time_short'].mean(), 0)} | {w['net_exposure'].mean():+.2f} | "
+        agent_cell = fmt_ci(w["agent_logret"]) if len(w) > 1 else fmt_pct(w["agent_logret"].iloc[0])
+        lines.append(f"| {agent} | {fmt_pct(w['market_logret'].iloc[0])} | {agent_cell} | {fmt_pct(w['contrib_short'].mean())} | "
+                     f"{fmt_pct(w['contrib_long'].mean())} | {fmt_pct(w['time_short'].mean(), 0)} | {w['net_exposure'].mean():+.2f} | "
                      f"{w['trades'].mean():.1f} |")
     lines += ["", "## 5. Audit de normalisation (agent final)", "", "```json", json.dumps(audit, indent=2), "```", "",
               "- `scaler_gap_when_test_ohlcv_x1.5` = 0 : multiplier les prix du test par 1.5 ne change pas le scaler.",

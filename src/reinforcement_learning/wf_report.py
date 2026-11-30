@@ -19,17 +19,28 @@ from .evaluation import run_episode
 from .report import MUTED, PALETTE, TEXT, _style
 from .robustness import bootstrap_ci
 from .walkforward import (
+    DECISION_FILE,
     EPISODE_GRID,
     WEIGHTS,
     WF_DIR,
     fold_benchmarks,
     fold_data,
+    freeze_decision,
+    load_decision,
     load_fold_results,
     make_folds,
     regime_dependence,
     regime_of,
     score_table,
     select,
+)
+from .wf_stats import (
+    exposure_vs_training_trend,
+    hypotheses,
+    rows_at,
+    score_uncertainty,
+    summarize_symmetry,
+    symmetry_diagnostic,
 )
 
 # Variantes de poids pour la sensibilité du classement (rapportée, jamais utilisée pour choisir).
@@ -43,7 +54,9 @@ SENSITIVITY = {
 
 
 def chosen_episodes(root: Path = WF_DIR) -> dict[str, int]:
-    """e* de chaque configuration, lu dans la sélection (jamais recalculé sur d'autres folds)."""
+    """e* figés dans la décision (sinon dernière sélection écrite) ; jamais recalculés sur d'autres folds."""
+    if (root / DECISION_FILE).exists():
+        return {k: int(v) for k, v in load_decision(root)["episodes"].items()}
     sel = pd.read_csv(root / "selection_selection.csv")
     return dict(zip(sel["experiment"], sel["episode"].astype(int), strict=True))
 
@@ -76,7 +89,8 @@ def ensemble_fold_metrics(name: str, episode: int, role: str, root: Path = WF_DI
     rows = []
     for fold in make_folds(role):
         seed_dirs = sorted((root / name / fold.name).glob("seed_*"))
-        paths = [d / f"ckpt_e{episode:02d}.pt" for d in seed_dirs if (d / f"ckpt_e{episode:02d}.pt").exists()]
+        # Seuls les runs terminés (summary.json) sont pris en compte.
+        paths = [d / f"ckpt_e{episode:02d}.pt" for d in seed_dirs if (d / "summary.json").exists()]
         if not paths:
             continue
         cfg = ExperimentConfig.load(seed_dirs[0] / "config.json")
@@ -138,7 +152,8 @@ def _md_table(df: pd.DataFrame, floatfmt: str = "{:+.3f}") -> str:
 
 
 def build_wf_report(names: list[str], role: str = "selection", root: Path = WF_DIR,
-                    ensemble_names: list[str] | None = None) -> dict:
+                    ensemble_names: list[str] | None = None, required_seeds: int | None = None,
+                    freeze: bool = False, diagnostics: bool = False) -> dict:
     """Sélection : calcule S, e*, classement. Secondaire : applique les e* de la sélection (aucun choix)."""
     fig_dir = root / "figures"
     fig_dir.mkdir(parents=True, exist_ok=True)
@@ -152,7 +167,7 @@ def build_wf_report(names: list[str], role: str = "selection", root: Path = WF_D
     if role == "selection":
         scores = score_table(results)
         scores.to_csv(root / "selection_scores.csv", index=False)
-        sel = select(scores)
+        sel = select(scores, required_seeds)
         sel.to_csv(root / "selection_selection.csv", index=False)
         episodes = dict(zip(sel["experiment"], sel["episode"].astype(int), strict=True))
         plot_scores(scores, fig_dir / "selection_scores.png")
@@ -162,13 +177,22 @@ def build_wf_report(names: list[str], role: str = "selection", root: Path = WF_D
         sens = pd.DataFrame(ranks)
         sens.to_csv(root / "selection_sensitivity.csv")
         out["ranking"] = sel["experiment"].tolist()
+        if freeze:
+            out["decision"] = freeze_decision(sel, root)
         lines += ["## Classement (score pré-enregistré, e* = argmax sur la grille d'épisodes)", "",
-                  _md_table(sel[["experiment", "episode", "n_seeds", "score", "mean_logret", "fold_std", "seed_std",
-                                 "mean_max_dd", "net_exposure", "trades_per_month"]]), "",
+                  _md_table(sel[["experiment", "episode", "eligible", "n_seeds", "score", "mean_logret", "fold_std",
+                                 "seed_std", "mean_max_dd", "net_exposure", "trades_per_month"]]), "",
+                  "Référence : la stratégie cash a S = 0 (aucun rendement, aucun risque).", "",
                   "## Sensibilité du rang aux poids (information, ne modifie pas le choix)", "",
                   _md_table(sens.reset_index().astype({c: str for c in sens.columns})), ""]
     else:
         episodes = {n: e for n, e in chosen_episodes(root).items() if n in names}
+        decision = load_decision(root)
+        rows = rows_at(results, episodes)
+        hyp = hypotheses(rows, decision["final"], "baseline", bench)
+        hyp.to_csv(root / "secondary_hypotheses.csv", index=False)
+        lines += ["## Hypothèses pré-enregistrées (E20), bootstrap folds × seeds, IC 95 %", "", _md_table(hyp), ""]
+        out["hypotheses"] = hyp.to_dict(orient="records")
 
     per_fold = per_fold_table(results, episodes, bench)
     per_fold.to_csv(root / f"{role}_per_fold.csv", index=False)
@@ -199,6 +223,21 @@ def build_wf_report(names: list[str], role: str = "selection", root: Path = WF_D
     lines += ["## Synthèse à e* (moyenne des seeds par fold, puis moyenne des folds ; IC 95 % bootstrap sur les folds)", "",
               _md_table(summary.drop(columns=["episode"]).fillna(np.nan)), ""]
 
+    if diagnostics:
+        rows = rows_at(results, episodes)
+        unc = score_uncertainty(rows)
+        unc.to_csv(root / f"{role}_score_uncertainty.csv", index=False)
+        trend = exposure_vs_training_trend(rows, role)
+        trend.to_csv(root / f"{role}_exposure_vs_training_trend.csv", index=False)
+        sym = pd.concat([symmetry_diagnostic(n, e, role) for n, e in episodes.items()], ignore_index=True)
+        sym.to_csv(root / f"{role}_symmetry.csv", index=False)
+        sym_sum = summarize_symmetry(sym)
+        lines += ["## Incertitude du score (bootstrap apparié folds × seeds, 1000 tirages)", "", _md_table(unc), "",
+                  "## Exposition nette vs tendance de la fenêtre d'entraînement (par fold)", "", _md_table(trend), "",
+                  "## Test de symétrie (checkpoint rejoué sur le mois de validation miroir)", "",
+                  "Politique insensible à la direction : corrélation exposition réelle / miroir ≈ −1, somme ≈ 0.", "",
+                  _md_table(sym_sum), ""]
+
     if ensemble_names:
         ens = pd.concat([ensemble_fold_metrics(n, episodes[n], role, root) for n in ensemble_names], ignore_index=True)
         ens.to_csv(root / f"{role}_ensemble.csv", index=False)
@@ -209,7 +248,8 @@ def build_wf_report(names: list[str], role: str = "selection", root: Path = WF_D
         out["ensemble"] = ens_sum.to_dict(orient="records")
 
     # Références (baseline, ancienne finale) + deux premières configurations du classement de sélection.
-    ranking = pd.read_csv(root / "selection_selection.csv")["experiment"].tolist()
+    ranking = pd.read_csv(root / "selection_selection.csv")
+    ranking = ranking.loc[ranking["eligible"], "experiment"].tolist()
     refs = [n for n in ("baseline", "p4_turn10") if n in episodes]
     key = refs + [n for n in ranking if n in episodes and n not in refs][:2]
     plot_regime_dependence(per_fold, bench, key, fig_dir / f"{role}_regime_dependence.png",

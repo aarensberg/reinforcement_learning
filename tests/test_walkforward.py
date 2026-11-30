@@ -19,12 +19,12 @@ from .conftest import make_ohlcv
 def synthetic_history():
     """Historique synthétique 2020-03-10 -> fin du test, substitué au cache Binance."""
     raw = make_ohlcv(EXTENDED_START, EVAL_END, seed=3)
-    original = wf._history
-    wf._history = lambda: raw
-    wf._features.cache_clear()
+    original = wf.history
+    wf.history = lambda: raw
+    wf.features_for.cache_clear()
     yield raw
-    wf._history = original
-    wf._features.cache_clear()
+    wf.history = original
+    wf.features_for.cache_clear()
 
 
 def test_folds_are_temporally_separated():
@@ -73,13 +73,13 @@ def test_fold_scaler_uses_only_fold_training_window(synthetic_history):
     # Perturber le mois de validation et tout le futur ne change ni le scaler ni l'entraînement.
     perturbed = synthetic_history.copy()
     perturbed.loc[perturbed.index >= fold.val_start, ["open", "high", "low", "close", "volume"]] *= 1.7
-    wf._history, saved = (lambda: perturbed), wf._history
-    wf._features.cache_clear()
+    wf.history, saved = (lambda: perturbed), wf.history
+    wf.features_for.cache_clear()
     try:
         other = wf.fold_data(cfg, fold)
     finally:
-        wf._history = saved
-        wf._features.cache_clear()
+        wf.history = saved
+        wf.features_for.cache_clear()
     assert other.scaler.mean == data.scaler.mean
     pd.testing.assert_frame_equal(other.train_frames[0], data.train_frames[0])
 
@@ -128,3 +128,94 @@ def test_wf_config_sets_grid():
     deploy = wf.wf_config(get_experiment("baseline"), episodes=15)
     assert deploy.train.episodes == 15 and deploy.train.checkpoint_episodes == (15,)
     assert ExperimentConfig.from_dict(cfg.to_dict()) == cfg
+
+
+def test_fit_agent_alternates_series_and_validation_consumes_no_randomness(tmp_path, synthetic_history):
+    """Alternance réel/miroir, pénalité d'exposition intégrée, et checkpoint à e de la sélection
+    identique à un entraînement de déploiement de e épisodes (la validation ne consomme pas d'aléa)."""
+    import torch
+
+    from reinforcement_learning.config import AgentConfig, TrainConfig
+    from reinforcement_learning.train import fit_agent
+
+    cfg = ExperimentConfig(
+        name="tiny", description="", normalize=True, mirror_augment=True, positions=(-1, 0, 1),
+        agent=AgentConfig(hidden_sizes=(8,), learning_starts=100, buffer_size=2_000),
+        train=TrainConfig(episodes=3, max_episode_duration=200, eval_every=1, exposure_penalty=1e-5,
+                          checkpoint_episodes=(3,)),
+    )
+    fold = wf.make_folds("selection")[0]
+    data = wf.fold_data(cfg, fold)
+    with_val = fit_agent(cfg, 0, data.train_frames, data.val, tmp_path / "a", verbose=False, save_best=False)
+    without_val = fit_agent(cfg, 0, data.train_frames, None, tmp_path / "b", verbose=False, save_best=False)
+    assert with_val.history["train_series"].tolist() == [0, 1, 0]
+    assert "val_net_exposure" in with_val.history.columns
+    for a, b in zip(with_val.agent.q_network.parameters(), without_val.agent.q_network.parameters(), strict=True):
+        assert torch.equal(a, b)
+    a = DQNAgent.load(tmp_path / "a" / "ckpt_e03.pt")
+    state = np.ones(a.state_size, dtype=np.float32)
+    np.testing.assert_allclose(a.q_values(state), without_val.agent.q_values(state))
+
+
+def test_select_handles_ineligible_and_seed_count():
+    rows = []
+    for name, trades in (("ok", 20), ("churn", 400)):
+        for fold in range(3):
+            for seed in range(2):
+                for episode in (25, 30):
+                    rows.append({"experiment": name, "episode": episode, "fold": str(fold), "seed": seed,
+                                 "val_total_reward": 0.01, "val_max_drawdown": -0.05, "val_net_exposure": 0.0,
+                                 "val_trades": trades})
+    sel = wf.select(wf.score_table(pd.DataFrame(rows)), required_seeds=2)
+    assert sel.iloc[0]["experiment"] == "ok" and bool(sel.iloc[0]["eligible"])
+    churn = sel[sel.experiment == "churn"].iloc[0]
+    assert not churn["eligible"] and churn["episode"] == wf.REFERENCE_EPISODES
+    with pytest.raises(ValueError, match="exactly 3 seeds"):
+        wf.select(wf.score_table(pd.DataFrame(rows)), required_seeds=3)
+
+
+def test_decision_is_frozen(tmp_path):
+    sel = pd.DataFrame([{"experiment": "a", "episode": 25, "eligible": True, "n_seeds": 10},
+                        {"experiment": "b", "episode": 30, "eligible": False, "n_seeds": 10}])
+    decision = wf.freeze_decision(sel, tmp_path)
+    assert decision["final"] == "a" and wf.load_decision(tmp_path)["episodes"] == {"a": 25, "b": 30}
+    with pytest.raises(FileExistsError):
+        wf.freeze_decision(sel, tmp_path)
+
+
+def test_ensemble_load_roundtrip(tmp_path):
+    paths = []
+    for seed in range(2):
+        agent = DQNAgent(3, 2, seed=seed)
+        agent.save(tmp_path / f"s{seed}.pt")
+        paths.append(tmp_path / f"s{seed}.pt")
+    ensemble = EnsembleAgent.load(paths)
+    assert len(ensemble.agents) == 2
+    with pytest.raises(ValueError):
+        EnsembleAgent([])
+
+
+def test_resume_refuses_different_config(tmp_path, synthetic_history):
+    from dataclasses import replace
+
+    from reinforcement_learning.config import AgentConfig, TrainConfig
+
+    cfg = ExperimentConfig(name="tiny", description="", agent=AgentConfig(hidden_sizes=(8,), learning_starts=50),
+                           train=TrainConfig(episodes=1, max_episode_duration=100))
+    fold = wf.make_folds("selection")[0]
+    wf.run_fold(cfg, fold, 0, tmp_path)
+    assert wf.run_fold(cfg, fold, 0, tmp_path)["seed"] == 0  # reprise identique acceptée
+    with pytest.raises(RuntimeError, match="different configuration"):
+        wf.run_fold(replace(cfg, description="changed"), fold, 0, tmp_path)
+
+
+def test_deploy_frame_uses_deploy_window_scaler(synthetic_history, monkeypatch):
+    from reinforcement_learning import wf_final
+
+    monkeypatch.setattr(wf_final, "features_for", wf.features_for)
+    cfg = get_experiment("w6_expcost")
+    test, scaler = wf_final.deploy_test_frame(cfg)
+    deploy = wf.make_folds("deploy")[0]
+    expected = wf.fold_data(cfg, deploy).scaler
+    assert scaler.mean == expected.mean
+    assert test.index.min() == EVAL_START and len(test) == 744

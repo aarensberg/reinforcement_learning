@@ -28,6 +28,9 @@ SELECTION_K = range(10)  # 10 folds de sélection : 2023-07-17 ... 2026-07-17
 # de validation tombe dans les fenêtres d'entraînement des folds de sélection.
 SECONDARY_K = range(13, 17)
 EPISODE_GRID = (5, 10, 15, 20, 25, 30)
+# Configurations sans e éligible : déployées pour comparaison avec le protocole v1 (30 épisodes, E20).
+REFERENCE_EPISODES = 30
+DECISION_FILE = "final_decision.json"
 MAX_TRADES_PER_MONTH = 150
 # Poids du score pré-enregistré (E18).
 WEIGHTS = {"fold_std": 0.5, "seed_std": 0.25, "drawdown": 0.5, "bias": 0.05}
@@ -74,13 +77,13 @@ def get_fold(name: str) -> Fold:
 
 
 @lru_cache(maxsize=1)
-def _history() -> pd.DataFrame:
+def history() -> pd.DataFrame:
     return load_extended_history()
 
 
 @lru_cache(maxsize=8)
-def _features(feature_set: str, mirrored: bool) -> pd.DataFrame:
-    raw = _history()
+def features_for(feature_set: str, mirrored: bool) -> pd.DataFrame:
+    raw = history()
     return add_features(mirror_prices(raw) if mirrored else raw, feature_set)
 
 
@@ -99,12 +102,12 @@ def fold_data(cfg: ExperimentConfig, fold: Fold) -> FoldData:
     """Fenêtres du fold ; le scaler n'utilise que la fenêtre d'entraînement (réelle + miroir)."""
     if fold.val_start > EVAL_START or (fold.val_end is not None and fold.val_end > EVAL_START):
         raise ValueError("Walk-forward folds must end before the test period")
-    feats = _features(cfg.feature_set, False)
+    feats = features_for(cfg.feature_set, False)
     train = _slice(feats, fold.train_start, fold.val_start)
     validate_hourly(train, fold.train_start, fold.val_start, f"fold {fold.name} train")
     frames = [train]
     if cfg.mirror_augment:
-        frames.append(_slice(_features(cfg.feature_set, True), fold.train_start, fold.val_start))
+        frames.append(_slice(features_for(cfg.feature_set, True), fold.train_start, fold.val_start))
     val = None
     if fold.val_end is not None:
         val = _slice(feats, fold.val_start, fold.val_end)
@@ -115,6 +118,13 @@ def fold_data(cfg: ExperimentConfig, fold: Fold) -> FoldData:
         frames = [scaler.transform(f) for f in frames]
         val = scaler.transform(val) if val is not None else None
     return FoldData(frames, val, scaler)
+
+
+def mirrored_validation(cfg: ExperimentConfig, fold: Fold, scaler: FeatureScaler | None) -> pd.DataFrame:
+    """Mois de validation de la série miroir, normalisé avec le scaler du fold (diagnostic de symétrie)."""
+    val = _slice(features_for(cfg.feature_set, True), fold.val_start, fold.val_end)
+    validate_hourly(val, fold.val_start, fold.val_end, f"fold {fold.name} mirrored validation")
+    return scaler.transform(val) if scaler is not None else val
 
 
 def wf_config(cfg: ExperimentConfig, episodes: int | None = None) -> ExperimentConfig:
@@ -131,6 +141,9 @@ def run_fold(cfg: ExperimentConfig, fold: Fold, seed: int, root: Path = WF_DIR, 
 
     out = root / cfg.name / fold.name / f"seed_{seed}"
     if (out / "summary.json").exists():
+        # Reprise : refuse de réutiliser un run produit avec une autre configuration.
+        if ExperimentConfig.load(out / "config.json") != cfg:
+            raise RuntimeError(f"{out} was produced with a different configuration")
         return json.loads((out / "summary.json").read_text())
     out.mkdir(parents=True, exist_ok=True)
     cfg.save(out / "config.json")
@@ -141,7 +154,7 @@ def run_fold(cfg: ExperimentConfig, fold: Fold, seed: int, root: Path = WF_DIR, 
                     label=f"{cfg.name}/{fold.name}")
     fit.history.to_csv(out / "history.csv", index=False)
     summary = {"experiment": cfg.name, "fold": fold.name, "role": fold.role, "seed": seed,
-               "train_time_s": fit.train_time_s, "updates": fit.agent.update_count}
+               "train_time_s": fit.train_time_s, "updates": fit.agent.update_count, "git_commit": git_commit()}
     (out / "summary.json").write_text(json.dumps(summary, indent=2))
     return summary
 
@@ -211,10 +224,57 @@ def score_table(results: pd.DataFrame, weights: dict[str, float] = WEIGHTS) -> p
     return pd.DataFrame(rows)
 
 
-def select(scores: pd.DataFrame) -> pd.DataFrame:
-    """e*(c) = argmax_e S ; configurations classées par S(c, e*)."""
-    best = scores.loc[scores.groupby("experiment")["score"].idxmax()]
-    return best.sort_values("score", ascending=False).reset_index(drop=True)
+def select(scores: pd.DataFrame, required_seeds: int | None = None) -> pd.DataFrame:
+    """e*(c) = argmax_e S ; configurations classées par S(c, e*). Les configurations sans e éligible
+    sont exclues (colonne `eligible` à False, e = REFERENCE_EPISODES pour les comparaisons)."""
+    if required_seeds is not None:
+        bad = scores.loc[scores["n_seeds"] != required_seeds, "experiment"].unique()
+        if len(bad):
+            raise ValueError(f"Configurations without exactly {required_seeds} seeds: {sorted(bad)}")
+    rows = []
+    for _, g in scores.groupby("experiment"):
+        eligible = g[np.isfinite(g["score"])]
+        if eligible.empty:
+            ref = g[g["episode"] == REFERENCE_EPISODES].iloc[0].copy()
+            ref["eligible"] = False
+            rows.append(ref)
+        else:
+            rows.append(eligible.loc[eligible["score"].idxmax()])
+    out = pd.DataFrame(rows)
+    return out.sort_values(["eligible", "score"], ascending=[False, False]).reset_index(drop=True)
+
+
+def git_commit() -> str:
+    import subprocess
+
+    try:
+        return subprocess.run(["git", "rev-parse", "HEAD"], capture_output=True, text=True, check=True,
+                              cwd=Path(__file__).parent).stdout.strip()
+    except (OSError, subprocess.CalledProcessError):
+        return "unknown"
+
+
+def freeze_decision(selection: pd.DataFrame, root: Path = WF_DIR, force: bool = False) -> dict:
+    """Fige la décision (configuration finale, e* de chaque configuration) ; refuse de l'écraser."""
+    path = root / DECISION_FILE
+    if path.exists() and not force:
+        raise FileExistsError(f"{path} already exists: the decision is frozen")
+    eligible = selection[selection["eligible"]]
+    decision = {
+        "final": eligible["experiment"].iloc[0],
+        "episodes": {r.experiment: int(r.episode) for r in selection.itertuples()},
+        "eligible": {r.experiment: bool(r.eligible) for r in selection.itertuples()},
+        "n_seeds": {r.experiment: int(r.n_seeds) for r in selection.itertuples()},
+        "rule": "LOG E18 + E20",
+        "git_commit": git_commit(),
+        "frozen_at": pd.Timestamp.now(tz="UTC").isoformat(),
+    }
+    path.write_text(json.dumps(decision, indent=2))
+    return decision
+
+
+def load_decision(root: Path = WF_DIR) -> dict:
+    return json.loads((root / DECISION_FILE).read_text())
 
 
 def fold_benchmarks(role: str) -> pd.DataFrame:
