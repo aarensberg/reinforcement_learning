@@ -17,7 +17,7 @@ Le projet comporte deux protocoles successifs, tous deux documentés et reproduc
 
 Liens : consignes `PROJECT_INSTRUCTIONS.md` et `Project_Instruction.ipynb` · journal
 [`LOG.md`](LOG.md) · livrable [`eval/evaluation_results.csv`](eval/evaluation_results.csv) (fonction
-`evaluate_agent` fournie, recopiée à l'identique et vérifiée par un test) · support de présentation
+`evaluate_agent` fournie, recopiée à l'identique et vérifiée par un test) · diapositives (Marp)
 [`PRESENTATION.md`](PRESENTATION.md).
 
 ## Installation
@@ -27,7 +27,7 @@ automatiquement par uv.
 
 ```bash
 uv sync                      # .venv avec les versions épinglées du notebook + torch
-uv run pytest                # 55 tests (données synthétiques, aucun accès réseau)
+uv run pytest                # 58 tests (données synthétiques, aucun accès réseau)
 uv run ruff check .
 ```
 
@@ -107,7 +107,7 @@ src/reinforcement_learning/
   walkforward.py, wf_report.py, wf_stats.py, wf_final.py
                   v2 : folds, score pré-enregistré, décision figée, bootstrap, symétrie,
                   hypothèses secondaires, déploiement, évaluation officielle, robustesse test
-tests/            55 tests pytest
+tests/            58 tests pytest
 results/<exp>/seed_<n>/        v1 : config, historique, résumé (poids non versionnés)
 results/walkforward/            v2 : runs par fold, rapports *.md/*.csv, final_decision.json,
                                  screening_3seeds/, figures/, heures comblées de l'historique
@@ -162,7 +162,7 @@ d'entraînement ×14.7), corrélation validation/test négative (−0.20).
 
 | Config | S [IC 95 %] | R moyen/mois [IC] | Expo. nette | Pente / marché | DD max | Trades/mois |
 |---|---|---|---|---|---|---|
-| **w6_expcost** (finale, 15 épisodes) | −0.079 [−0.120 ; −0.051] | +0.3 % [−1.3 ; +2.1] | +0.04 | +0.16 | 9.5 % | 78 |
+| **w6_expcost** (finale, 15 épisodes) | −0.079 [−0.120 ; −0.051] | +0.3 % [−1.3 ; +2.1] | +0.04 | +0.15 | 9.5 % | 78 |
 | w7_explore | −0.084 [−0.119 ; −0.060] | −0.1 % [−1.3 ; +1.2] | +0.01 | +0.07 | 9.9 % | 82 |
 | p4_turn10 (finale v1) | −0.191 [−0.273 ; −0.107] | +1.3 % [−4.6 ; +7.9] | +0.68 | +1.17 | 17.6 % | 97 |
 | baseline | −0.225 [−0.321 ; −0.130] | −3.3 % [−8.8 ; +2.3] | +0.70 | +0.71 | 16.7 % | 147 |
@@ -175,6 +175,13 @@ d'entraînement ×14.7), corrélation validation/test négative (−0.20).
   n'atteint le score du cash ; test de symétrie négatif (rejoué sur le mois miroir, un modèle garde
   son exposition : corrélation +0.95) → les biais deviennent aléatoires et centrés, sans timing.
   `w6` et `w7` sont indiscernables (w7 ne diffère qu'à partir de l'épisode 20 : placebo).
+
+**Objet soumis (ensemble des 10 seeds, moyenne des Q)** : +1.3 %/mois sur les folds de sélection
+(estimation optimiste : mêmes folds que le choix) mais **−9.7 %/mois sur les folds secondaires**
+(σ 8.2 %, DD 14.9 %), pire que la moyenne de ses seeds (−0.7 %), que le cash et que le buy & hold
+(+5.3 %). L'ensemble réduit la dispersion entre folds par rapport à un modèle seul (4.6 % contre
+8.2 % en sélection, 8.2 % contre 13.7 % en secondaire) mais son rendement n'est pas stable d'une
+période à l'autre (`results/walkforward/*_ensemble.csv`).
 
 **Validation secondaire** (4 folds 2021-2022, jamais utilisés pour choisir ;
 `results/walkforward/secondary_report.md`) : H1 « exposition nette plus faible que la baseline »
@@ -214,5 +221,19 @@ hausse du 19-21 août et contributions long/short : [`eval/robustness_analysis.m
 - **Pas de signal de timing démontré** par un DQN sur ces features horaires ; le seul effet robuste
   est la réduction du biais directionnel et du risque.
 - **Rotation instable** : 78 trades/mois en sélection, 144 sur les folds secondaires.
+- **Couverture des régimes** : un seul fold de sélection (2026-07, −62 % sur l'entraînement) a une
+  fenêtre d'entraînement comparable au déploiement ; aucun des 14 folds ne reproduit la transition
+  « année baissière → mois à +19 % » du test.
+- **IC des folds secondaires grossiers** : 4 folds seulement (35 multi-ensembles de folds distincts
+  au bootstrap) ; pour H2, 22 tirages sur 2 000 ont une pente indéfinie et sont exclus (comptés dans
+  `secondary_hypotheses.csv`). La figure des scores n'a pas de bande d'incertitude : les IC sont
+  dans `selection_score_uncertainty.csv`.
+- **Asymétries résiduelles** : l'alternance réel/miroir fait que les checkpoints e = 5, 15, 25
+  suivent un épisode réel et e = 10, 20, 30 un épisode miroir ; seul le short paie l'intérêt
+  d'emprunt avec les positions symétriques ; le réseau pourrait distinguer la série miroir (mèches,
+  volume), ce qui affaiblirait l'augmentation.
+- **Reproductibilité sans ré-entraînement partielle** : seuls les poids de l'ensemble soumis sont
+  versionnés (`models/final/`) ; les diagnostics par fold (ensembles, symétrie) et la robustesse
+  test des références exigent de ré-entraîner (~2 h 30, commandes ci-dessus).
 - **Exécution** au prix de clôture sans slippage (modèle de TradingEnv) ; historique 2020-2023 :
   25 heures de pannes Binance comblées par des bougies plates (liste versionnée).

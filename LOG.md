@@ -622,7 +622,8 @@ fichiers, commandes, résultat observé.
   (280 runs) puis `uv run reinforcement-learning wf-report w6_expcost w7_explore baseline p4_turn10 --role selection --require-seeds 10 --freeze --diagnostics --ensemble w6_expcost w7_explore baseline p4_turn10`.
   Note : ces runs ont démarré avant le commit 8c78556 (pas de hash git dans leur `summary.json`) ;
   le code d'entraînement n'a pas changé entre-temps (refactorisations sans effet, vérifiées par tests).
-- **Décision figée** (`results/walkforward/final_decision.json`, commit 8c78556) : **`w6_expcost` à
+- **Décision figée** (`results/walkforward/final_decision.json`, fichier commité dans 05620c1 ; le
+  JSON enregistre le HEAD du moment, 8c78556) : **`w6_expcost` à
   15 épisodes** ; références : `w7_explore` 20, `p4_turn10` 25, `baseline` 10 (éligible à 147
   trades/mois). Avec 10 seeds, e* de w6 passe de 25 (criblage, 3 seeds) à 15 : la courbe S(e) est
   plate à ±0.02 près, e* n'est pas un paramètre identifiable (voir `figures/selection_scores.png`).
@@ -630,7 +631,7 @@ fichiers, commandes, résultat observé.
 
   | config | S [IC 95 %] | P(1er) | R moyen/mois [IC] | expo. nette | pente/marché | corr. expo./tendance train | DD max | trades |
   |---|---|---|---|---|---|---|---|---|
-  | w6_expcost | −0.079 [−0.120 ; −0.051] | 0.66 | +0.3 % [−1.3 ; +2.1] | +0.04 | +0.16 | +0.14 | 9.5 % | 78 |
+  | w6_expcost | −0.079 [−0.120 ; −0.051] | 0.66 | +0.3 % [−1.3 ; +2.1] | +0.04 | +0.15 | +0.14 | 9.5 % | 78 |
   | w7_explore | −0.084 [−0.119 ; −0.060] | 0.34 | −0.1 % [−1.3 ; +1.2] | +0.01 | +0.07 | +0.32 | 9.9 % | 82 |
   | p4_turn10 | −0.191 [−0.273 ; −0.107] | 0 | +1.3 % [−4.6 ; +7.9] | +0.68 | +1.17 | +0.93 | 17.6 % | 97 |
   | baseline | −0.225 [−0.321 ; −0.130] | 0 | −3.3 % [−8.8 ; +2.3] | +0.70 | +0.71 | +0.47 | 16.7 % | 147 |
@@ -643,12 +644,14 @@ fichiers, commandes, résultat observé.
 - **Interprétation (sans test)** :
   1. **Biais directionnel persistant : réduit.** Exposition nette moyenne +0.04 contre +0.70
      (baseline) ; l'exposition ne suit plus la tendance de la fenêtre d'entraînement (corr. +0.14
-     contre +0.93 pour p4_turn10) ; pente du rendement sur le marché 0.16 contre 0.71-1.17.
+     contre +0.93 pour p4_turn10) ; pente du rendement sur le marché 0.15 contre 0.71-1.17.
   2. **Pas de capacité de timing démontrée.** Test de symétrie : rejoué sur le mois miroir, un
      modèle garde à peu près la même exposition (corr. réel/miroir +0.95 pour w6, +0.99 baseline) :
      l'exposition de chaque modèle est un biais propre à ce modèle (seed, fold), insensible à la
      direction des prix. Les mécanismes symétriques rendent ces biais **aléatoires et centrés** au
-     lieu de systématiques ; l'ensemble les moyenne (σ entre folds 4.6 % contre 7.4 % par seed).
+     lieu de systématiques ; l'ensemble les moyenne (dispersion entre folds 4.6 % pour l'ensemble
+     contre 8.2 % en moyenne pour un modèle seul ; rectifié en E26, la comparaison initiale « 7.4 %
+     par seed » mélangeait deux dispersions différentes).
   3. **Aucun gain de rendement significatif** : R moyen de w6 ≈ 0, IC contenant 0 ; aucune
      configuration n'atteint le score du cash (S = 0). Le résultat positif de la v2 porte sur le
      risque (drawdown 9.5 % contre 16.7 %, dépendance au régime) et non sur la performance.
@@ -682,8 +685,9 @@ fichiers, commandes, résultat observé.
 - **Ensemble** : w6 −9.7 %/mois (σ 8.2 %, DD 14.9 %), plus mauvais que la moyenne de ses seeds ;
   sur le mois 2021-07 (+37 %), l'ensemble a +0.51 d'exposition nette mais perd 14.8 % (mauvais
   timing intra-mois). Ensembles baseline +7.4 % et p4_turn10 +9.0 % (expositions longues +0.90 /
-  +0.84 dans un marché 2021 haussier) avec σ 24-27 %. L'ensemble réduit la dispersion mais ne crée
-  pas de signal.
+  +0.84 dans un marché 2021 haussier) avec σ 24-27 %. L'ensemble réduit la dispersion entre folds
+  par rapport à un modèle seul (8.2 % contre 13.7 %) mais ne crée pas de signal, et son rendement
+  moyen est incohérent entre folds de sélection (+1.3 %) et secondaires (−9.7 %) (nuance E26).
 - **Conclusion avant test** : sur données jamais utilisées pour choisir, la v2 tient sa promesse
   **sur le biais** (H1) et le risque (drawdown 14 % contre 25-27 %), pas sur la performance (H3-H5
   non confirmées ; rendement ≈ 0). Aucun signal de timing exploitable n'est démontré par un DQN
@@ -738,3 +742,41 @@ fichiers, commandes, résultat observé.
 - **Erreur corrigée** : E24 indiquait un rendement moyen de +1.97 % et un excès de −19.15 % ; les
   valeurs exactes du CSV sont +1.985 % et −19.135 % (corrigé dans E24).
 - **Commandes** : `uv run pytest` → 55 passed ; `uv run ruff check .` → All checks passed.
+
+## 2026-11-30 — E26 : Relecture indépendante n°2 (évaluation finale complète) et corrections
+
+- **Verdict du relecteur** : aucun défaut bloquant ; 17 points de la relecture n°1 vérifiés
+  (14 corrigés, 3 partiels devenus mineurs) ; chronologie vérifiée sur git et horodatages :
+  décision figée et résultats secondaires commités avant l'évaluation du test ; rejeu indépendant de
+  l'évaluation officielle hors dépôt : rendement moyen 0.01985, écart max 1e-16 avec le CSV.
+  Un point MAJOR (documentaire) et 10 points MINOR ; corrections ci-dessous.
+- **N1 (majeur)** : le résultat de l'objet soumis sur les folds secondaires (ensemble w6 −9.7 %/mois,
+  σ 8.2 %, DD 14.9 %, pire que la moyenne de ses seeds, le cash et le buy & hold) est ajouté au README
+  et aux diapositives, avec le +1.3 % des folds de sélection (optimiste). Nuance ajoutée à E23 :
+  l'ensemble réduit la dispersion entre folds par rapport à un modèle seul (8.2 % contre 13.7 % en
+  secondaire ; 4.6 % contre 8.2 % en sélection) mais son rendement est instable.
+- **N2** : pente de w6 sur le marché = 0.1548 → « 0.15 » (et non 0.16) dans README, diapositives, E22.
+- **N3** : libellés du test de symétrie corrigés (code `wf_stats.py`, `wf_report.py`, rapports
+  régénérés) : corrélation ≈ −1 = politique symétrique qui réagit à la direction ; ≈ +1 = exposition
+  propre au modèle, insensible à la direction (cas observé).
+- **N4** : les 10 rendus v1 sont déplacés de `eval/render_logs/` vers `eval/v1/render_logs/` (non
+  versionnés) ; `eval/render_logs/` ne contient plus que les 10 rendus v2.
+- **N5** : `PRESENTATION.md` converti en diapositives Marp (10 diapositives, 5 figures du dépôt).
+- **N6** : figure des scores régénérée avec la mention « cash strategy: S = 0 » ; pas de bande
+  d'incertitude (IC dans `selection_score_uncertainty.csv`, signalé dans le README).
+- **N7** : tests ajoutés pour `wf_stats` (score_rows = score_table, bootstrap apparié, détection
+  de H1) ; `hypotheses` compte les tirages valides (H2 : 1 978 / 2 000) ; README : IC des folds
+  secondaires grossiers (35 multi-ensembles de folds distincts).
+- **N8** : E22 précise que `final_decision.json` a été commité dans 05620c1 (le JSON enregistre le
+  HEAD 8c78556) ; comparaison de dispersion rectifiée (voir N1).
+- **N9** : formulation d'E20 : 45 des 280 runs à 10 seeds étaient terminés au moment du commit
+  adf9495 mais aucun résultat n'avait été agrégé ni lu ; lire « avant agrégation des résultats ».
+- **N10, N11, asymétries** : limites ajoutées au README (poids des folds non versionnés →
+  diagnostics par fold à ré-entraîner ; un seul fold d'entraînement baissier comparable au
+  déploiement, aucun fold ne reproduit la transition du test ; récence réel/miroir des checkpoints ;
+  intérêt d'emprunt côté short ; réseau potentiellement capable de distinguer la série miroir).
+- **Régénération** : `wf-report … --role selection --require-seeds 10 --diagnostics --ensemble …` et
+  `wf-report … --role secondary --diagnostics --ensemble …` (sans `--freeze`) : `final_decision.json`,
+  `selection_selection.csv`, ensembles, symétrie et valeurs des hypothèses inchangés (diff git vide) ;
+  seuls les libellés, la colonne `n_valid_draws` et la figure des scores changent.
+- **Commandes** : `uv run pytest` → 58 passed ; `uv run ruff check .` → All checks passed.

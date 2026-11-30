@@ -113,7 +113,9 @@ def hypotheses(rows: pd.DataFrame, final: str, baseline: str, bench: pd.DataFram
         point = fn(rows)
         draws = bootstrap(rows, fn, n_boot=n_boot)
         lo, hi = np.nanpercentile(draws, [2.5, 97.5])
+        # Tirages où la statistique est indéfinie (ex. pente avec un seul fold distinct) : comptés.
         out.append({"hypothesis": label, "estimate": point, "ci_lo": lo, "ci_hi": hi,
+                    "n_valid_draws": int(np.isfinite(draws).sum()), "n_draws": len(draws),
                     "verdict": "confirmée" if point > 0 and lo > 0 else "non confirmée"})
     return pd.DataFrame(out)
 
@@ -142,7 +144,8 @@ def exposure_vs_training_trend(rows: pd.DataFrame, role: str) -> pd.DataFrame:
 
 def symmetry_diagnostic(name: str, episode: int, role: str) -> pd.DataFrame:
     """Rejoue chaque checkpoint sur le mois de validation réel puis miroir (sans ré-entraînement).
-    Politique insensible à la direction : exposition miroir ≈ − exposition réelle."""
+    Politique symétrique (qui réagit à la direction des prix) : exposition miroir ≈ − exposition réelle
+    (corrélation ≈ −1). Corrélation ≈ +1 : exposition propre au modèle, insensible à la direction."""
     rows = []
     for fold in make_folds(role):
         seed_dirs = sorted((WF_DIR / name / fold.name).glob("seed_*"))

@@ -235,7 +235,8 @@ def build_wf_report(names: list[str], role: str = "selection", root: Path = WF_D
         lines += ["## Incertitude du score (bootstrap apparié folds × seeds, 1000 tirages)", "", _md_table(unc), "",
                   "## Exposition nette vs tendance de la fenêtre d'entraînement (par fold)", "", _md_table(trend), "",
                   "## Test de symétrie (checkpoint rejoué sur le mois de validation miroir)", "",
-                  "Politique insensible à la direction : corrélation exposition réelle / miroir ≈ −1, somme ≈ 0.", "",
+                  "Politique symétrique (réagit à la direction des prix) : corrélation exposition réelle / miroir",
+                  "≈ −1 et somme ≈ 0. Corrélation ≈ +1 : exposition propre au modèle, insensible à la direction.", "",
                   _md_table(sym_sum), ""]
 
     if ensemble_names:

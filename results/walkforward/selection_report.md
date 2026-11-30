@@ -52,7 +52,8 @@ Référence : la stratégie cash a S = 0 (aucun rendement, aucun risque).
 
 ## Test de symétrie (checkpoint rejoué sur le mois de validation miroir)
 
-Politique insensible à la direction : corrélation exposition réelle / miroir ≈ −1, somme ≈ 0.
+Politique symétrique (réagit à la direction des prix) : corrélation exposition réelle / miroir
+≈ −1 et somme ≈ 0. Corrélation ≈ +1 : exposition propre au modèle, insensible à la direction.
 
 | experiment | corr_ne_real_mirror | mean_ne_real | mean_ne_mirror | mean_abs_ne_sum |
 |---|---|---|---|---|

@@ -2,13 +2,13 @@
 
 ## Hypothèses pré-enregistrées (E20), bootstrap folds × seeds, IC 95 %
 
-| hypothesis | estimate | ci_lo | ci_hi | verdict |
-|---|---|---|---|---|
-| H1 |expo. nette| finale < baseline | +0.620 | +0.162 | +1.034 | confirmée |
-| H2 |pente marché| finale < baseline | +0.668 | -0.073 | +1.085 | non confirmée |
-| H3 S(finale) > S(baseline) | +0.173 | -0.050 | +0.322 | non confirmée |
-| H4 R(finale) > 0 (cash) | -0.007 | -0.079 | +0.055 | non confirmée |
-| H5 R(finale) > buy & hold | -0.060 | -0.286 | +0.104 | non confirmée |
+| hypothesis | estimate | ci_lo | ci_hi | n_valid_draws | n_draws | verdict |
+|---|---|---|---|---|---|---|
+| H1 |expo. nette| finale < baseline | +0.620 | +0.162 | +1.034 | 2000 | 2000 | confirmée |
+| H2 |pente marché| finale < baseline | +0.668 | -0.073 | +1.085 | 1978 | 2000 | non confirmée |
+| H3 S(finale) > S(baseline) | +0.173 | -0.050 | +0.322 | 2000 | 2000 | non confirmée |
+| H4 R(finale) > 0 (cash) | -0.007 | -0.079 | +0.055 | 2000 | 2000 | non confirmée |
+| H5 R(finale) > buy & hold | -0.060 | -0.286 | +0.104 | 2000 | 2000 | non confirmée |
 
 ## Synthèse à e* (moyenne des seeds par fold, puis moyenne des folds ; IC 95 % bootstrap sur les folds)
 
@@ -39,7 +39,8 @@
 
 ## Test de symétrie (checkpoint rejoué sur le mois de validation miroir)
 
-Politique insensible à la direction : corrélation exposition réelle / miroir ≈ −1, somme ≈ 0.
+Politique symétrique (réagit à la direction des prix) : corrélation exposition réelle / miroir
+≈ −1 et somme ≈ 0. Corrélation ≈ +1 : exposition propre au modèle, insensible à la direction.
 
 | experiment | corr_ne_real_mirror | mean_ne_real | mean_ne_mirror | mean_abs_ne_sum |
 |---|---|---|---|---|

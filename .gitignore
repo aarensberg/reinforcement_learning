@@ -16,6 +16,7 @@ data/
 # et le modèle final sont versionnés
 results/**/*.pt
 eval/render_logs/
+eval/v1/render_logs/
 .pytest_cache/
 .ruff_cache/
 

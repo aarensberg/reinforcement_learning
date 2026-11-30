@@ -219,3 +219,51 @@ def test_deploy_frame_uses_deploy_window_scaler(synthetic_history, monkeypatch):
     expected = wf.fold_data(cfg, deploy).scaler
     assert scaler.mean == expected.mean
     assert test.index.min() == EVAL_START and len(test) == 744
+
+
+def _toy_results():
+    rng = np.random.default_rng(0)
+    rows = []
+    for name, ne in (("final", 0.05), ("baseline", 0.8)):
+        for fold, market in enumerate((-0.1, -0.02, 0.03, 0.12)):
+            for seed in range(4):
+                rows.append({"experiment": name, "episode": 15, "fold": f"f{fold}", "seed": seed,
+                             "val_total_reward": ne * market + rng.normal(0, 0.01),
+                             "val_max_drawdown": -0.05, "val_net_exposure": ne + rng.normal(0, 0.02),
+                             "val_trades": 40})
+    bench = pd.DataFrame([{"fold": f"f{i}", "agent": "buy & hold", "logret": m, "market_logret": m}
+                          for i, m in enumerate((-0.1, -0.02, 0.03, 0.12))])
+    return pd.DataFrame(rows), bench
+
+
+def test_score_rows_matches_score_table():
+    from reinforcement_learning.wf_stats import rows_at, score_rows
+
+    results, _ = _toy_results()
+    table = wf.score_table(results).set_index("experiment")["score"]
+    rows = rows_at(results, {"final": 15, "baseline": 15})
+    for name in ("final", "baseline"):
+        assert score_rows(rows[rows.experiment == name]) == pytest.approx(table[name])
+
+
+def test_resample_is_paired_and_preserves_shape():
+    from reinforcement_learning.wf_stats import resample, rows_at
+
+    results, _ = _toy_results()
+    rows = rows_at(results, {"final": 15, "baseline": 15})
+    sample = resample(rows, np.random.default_rng(1))
+    assert len(sample) == len(rows)
+    # Mêmes folds tirés pour les deux configurations (bootstrap apparié).
+    for _, g in sample.groupby("fold"):
+        assert set(g["experiment"]) == {"final", "baseline"} and g["base_fold"].nunique() == 1
+
+
+def test_hypotheses_detect_lower_exposure():
+    from reinforcement_learning.wf_stats import hypotheses, rows_at
+
+    results, bench = _toy_results()
+    hyp = hypotheses(rows_at(results, {"final": 15, "baseline": 15}), "final", "baseline", bench, n_boot=200)
+    h = hyp.set_index("hypothesis")
+    assert h.loc["H1 |expo. nette| finale < baseline", "verdict"] == "confirmée"
+    assert h.loc["H2 |pente marché| finale < baseline", "estimate"] > 0
+    assert (hyp["n_valid_draws"] <= hyp["n_draws"]).all()
