@@ -481,3 +481,48 @@ fichiers, commandes, résultat observé.
   short et cash constants par fold, exposition nette/brute, temps long/short/flat, trades, PnL par
   trade, drawdown, rendement conditionnel au régime du fold, dépendance au régime (pente du
   rendement de l'agent sur le rendement du marché, par fold), contributions long/short.
+
+## 2026-11-30 — E19 : Criblage walk-forward (3 seeds × 10 folds de sélection × 8 configurations)
+
+- **Commande** : `uv run reinforcement-learning wf-train baseline p4_turn10 w2_mirror w3_sympos w4_mirror_sympos w5_ddqn w6_expcost w7_explore --role selection --seeds 0 1 2 --jobs 10`
+  (240 runs, ~70-100 s chacun, ~40 min) puis `uv run reinforcement-learning wf-report <mêmes configurations>`.
+- **Vérification préalable** : la refactorisation de la boucle (`fit_agent`) reproduit à l'identique
+  2 épisodes d'un run existant (`p4_turn10` seed 3, écart max 0.0 sur l'historique).
+- **Résultats** (instantané conservé dans `results/walkforward/screening_3seeds/`, log-rendements
+  mensuels moyens sur les 10 mois de validation, à e*) :
+
+  | config | e* | S | R moyen | σ folds | σ seeds | DD max | expo. nette | pente / marché | trades/mois |
+  |---|---|---|---|---|---|---|---|---|---|
+  | w6_expcost | 25 | **−0.068** | +1.5 % | 3.5 % | 7.8 % | 8.6 % | −0.05 | +0.25 | 76 |
+  | w7_explore | 20 | −0.079 | +0.8 % | 2.9 % | 8.8 % | 9.5 % | −0.07 | +0.05 | 75 |
+  | w4_mirror_sympos | 30 | −0.080 | +0.6 % | 4.7 % | 5.7 % | 9.2 % | +0.04 | +0.26 | 86 |
+  | w5_ddqn | 10 | −0.080 | +1.6 % | 5.0 % | 7.8 % | 9.8 % | +0.06 | −0.11 | 74 |
+  | w3_sympos | 30 | −0.091 | +2.5 % | 7.9 % | 8.6 % | 10.2 % | +0.07 | +0.48 | 131 |
+  | p4_turn10 | 30 | −0.159 | +3.7 % | 11.6 % | 11.2 % | 16.9 % | **+0.53** | **+1.07** | 111 |
+  | w2_mirror | 25 | −0.162 | −0.5 % | 7.0 % | 11.6 % | 15.1 % | +0.37 | +0.60 | 54 |
+  | baseline | 30 | −0.229 | −1.3 % | 12.3 % | 12.6 % | 16.6 % | **+0.79** | **+1.25** | 148 |
+
+  Références sur les mêmes mois : buy & hold +0.3 % (DD 12.2 %), short −1.0 %, cash 0.
+- **Constats** :
+  1. Sur des fenêtres d'entraînement majoritairement haussières (7 sur 10), la baseline et
+     `p4_turn10` apprennent un biais **long** (exposition nette +0.79 / +0.53, pente du rendement
+     sur le marché 1.25 / 1.07 : ce sont des expositions directionnelles amplifiées). Le biais short
+     de E17 n'était donc pas une propriété du DQN mais **le reflet du régime d'entraînement**,
+     ce qui confirme la sensibilité au régime de manière indépendante du test.
+  2. Le miroir seul (`w2`) réduit la pente (0.60) mais pas le biais (+0.37) ; les positions
+     symétriques seules (`w3`) la réduisent à 0.48 avec 131 trades/mois. Leur combinaison (`w4`)
+     ramène l'exposition nette à +0.04 et la pente à 0.26 ; le coût d'exposition (`w6`) augmente
+     le temps à plat (25 %) et le rendement moyen ; l'exploration plancher (`w7`) donne la pente la
+     plus faible (0.05). DDQN (`w5`) : pente −0.11, score équivalent à w4.
+  3. Le rendement brut le plus élevé (`p4_turn10`, +3.7 %) est obtenu avec la plus forte
+     dépendance au régime et le plus fort drawdown : sans pénalités, il serait premier
+     (sensibilité « sans pénalité »). Avec le score pré-enregistré et 3 des 4 variantes de poids,
+     `w6_expcost` est premier.
+  4. L'instabilité entre seeds (σ seeds 6-13 %) domine l'instabilité entre régimes pour les
+     variantes symétriques : l'effet des mécanismes est net sur l'exposition, faible sur le rendement
+     (IC 95 % de R moyen pour w6 : [−0.6 % ; +3.5 %]).
+- **Décision (règle E18)** : les deux meilleures éligibles, `w6_expcost` et `w7_explore`, ainsi que
+  `baseline` et `p4_turn10`, passent à 10 seeds (seeds 3-9 ajoutés) ; la règle sera réappliquée.
+- **Correctif de figures** : le graphe de dépendance au régime traçait les 4 premières
+  configurations de la liste (et non les références + meilleures) et la légende du graphe des scores
+  masquait les courbes → corrigés (`wf_report.py`) ; l'instantané de criblage garde les figures d'origine.

@@ -1,0 +1,9 @@
+experiment,pré-enregistré,sans pénalité,pénalités x2,sans biais,biais x4
+baseline,8,8,8,8,8
+p4_turn10,6,1,7,6,7
+w2_mirror,7,3,6,7,6
+w3_sympos,5,2,5,5,5
+w4_mirror_sympos,3,7,3,4,2
+w5_ddqn,4,4,4,3,4
+w6_expcost,1,5,1,1,1
+w7_explore,2,6,2,2,3

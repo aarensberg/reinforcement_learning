@@ -112,16 +112,16 @@ def plot_regime_dependence(per_fold: pd.DataFrame, bench: pd.DataFrame, names: l
 
 def plot_scores(scores: pd.DataFrame, path: Path) -> None:
     """Score S en fonction du nombre d'épisodes, une ligne par configuration."""
-    fig, ax = plt.subplots(figsize=(8, 4.5))
+    fig, ax = plt.subplots(figsize=(9.5, 4.5))
     names = list(dict.fromkeys(scores.sort_values("score", ascending=False)["experiment"]))
     for i, name in enumerate(names[: len(PALETTE)]):
         d = scores[scores.experiment == name].sort_values("episode")
         ax.plot(d["episode"], d["score"].replace(-np.inf, np.nan), color=PALETTE[i], linewidth=2, marker="o",
                 markersize=4, label=name)
     ax.set_xticks(EPISODE_GRID)
-    ax.set_xlabel("training episodes", fontsize=8, color=MUTED)
+    ax.set_xlabel("training episodes (missing point = ineligible, > 150 trades/month)", fontsize=8, color=MUTED)
     ax.set_title("Pre-registered walk-forward score S (selection folds)", fontsize=10, loc="left", color=TEXT)
-    ax.legend(fontsize=7, frameon=False, ncol=2)
+    ax.legend(fontsize=7, frameon=False, loc="upper left", bbox_to_anchor=(1.01, 1.0))
     _style(ax)
     fig.tight_layout()
     fig.savefig(path, dpi=110)
@@ -208,8 +208,11 @@ def build_wf_report(names: list[str], role: str = "selection", root: Path = WF_D
         lines += ["## Ensemble des seeds (moyenne des Q) à e*", "", _md_table(ens_sum), ""]
         out["ensemble"] = ens_sum.to_dict(orient="records")
 
-    key = [n for n in names if n in episodes][: len(PALETTE)]
-    plot_regime_dependence(per_fold, bench, key[:4] if len(key) > 4 else key, fig_dir / f"{role}_regime_dependence.png",
+    # Références (baseline, ancienne finale) + deux premières configurations du classement de sélection.
+    ranking = pd.read_csv(root / "selection_selection.csv")["experiment"].tolist()
+    refs = [n for n in ("baseline", "p4_turn10") if n in episodes]
+    key = refs + [n for n in ranking if n in episodes and n not in refs][:2]
+    plot_regime_dependence(per_fold, bench, key, fig_dir / f"{role}_regime_dependence.png",
                            f"Regime dependence on {role} folds (one dot per validation month)")
     (root / f"{role}_report.md").write_text("\n".join(lines))
     out["episodes"] = episodes

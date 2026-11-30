@@ -1,0 +1,23 @@
+{
+  "role": "selection",
+  "ranking": [
+    "w6_expcost",
+    "w7_explore",
+    "w4_mirror_sympos",
+    "w5_ddqn",
+    "w3_sympos",
+    "p4_turn10",
+    "w2_mirror",
+    "baseline"
+  ],
+  "episodes": {
+    "w6_expcost": 25,
+    "w7_explore": 20,
+    "w4_mirror_sympos": 30,
+    "w5_ddqn": 10,
+    "w3_sympos": 30,
+    "p4_turn10": 30,
+    "w2_mirror": 25,
+    "baseline": 30
+  }
+}
