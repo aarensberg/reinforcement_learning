@@ -839,3 +839,14 @@ fichiers, commandes, résultat observé.
 - **Alternative écartée** : garder deux versions, française et anglaise, en parallèle. Cela doublerait la maintenance et le risque d'incohérence chiffrée. La version française reste disponible dans l'historique git (805e659).
 - **Commandes** : `uv run python presentation/make_figures.py` puis `uv run python presentation/build_deck.py`.
 - **Résultat** : le test Chrome hors ligne est inchangé (24 états, N, F, ancre, aucun débordement, aucune requête). Les titres du panneau N restent ceux du script, en français.
+
+## 2026-12-02 — E30 : Répartition de l'oral entre les deux orateurs
+
+- **Décision** : l'orateur A présente les slides 1 à 7 : le cadre, le DQN et l'optimisation v1, jusqu'au choix figé. L'orateur B présente les slides 8 à 14 : le verdict du test, son diagnostic, la v2, le bilan et la conclusion. Il n'y a qu'un relais, avant « Le verdict du test ».
+- **Équilibre** : A parle 245 s pour 481 mots (46 %), B parle 300 s pour 563 mots (54 %).
+- **Justification** : le relais tombe sur le pivot du récit, entre ce que nous avons construit et ce que le test nous a appris. Aucune partie n'est coupée. B présente la v2 de bout en bout, et la conclusion en découle.
+- **Alternatives écartées** :
+  - Relais après la slide 9 : la v1 resterait entière chez A, mais l'écart serait de 59/41 (A 320 s, B 225 s).
+  - Rendre la conclusion à A, qui avait posé la question : l'équilibre serait le même dans l'autre sens (55/45), au prix d'un second relais juste avant la chute.
+  - Alterner par partie (1-3, 4-9, 10-14) : les parts seraient déséquilibrées et il y aurait plus de relais, sans gain logique.
+- **Mise en œuvre** : `presentation/script.md` indique l'orateur de chaque slide, ce qui apparaît dans le panneau N. Il contient aussi la phrase de relais à la fin de la slide 7, et la présentation de B à la slide 1.

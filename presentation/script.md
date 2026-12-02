@@ -5,14 +5,25 @@ mentionner absolument, dans l'ordre. « → » = appuyer sur la flèche droite (
 entre crochets servent aux questions et ne se disent pas. Les diapositives sont en anglais ; le script reste
 en français.
 
+Deux orateurs, un seul relais, entre les slides 7 et 8 :
+
+- **Orateur A, slides 1 à 7 (4 min 05 s)** : le cadre, l'agent et l'optimisation v1, jusqu'au choix figé.
+- **Orateur B, slides 8 à 14 (5 min 00 s)** : le verdict du test, son diagnostic, la v2, le bilan et la conclusion.
+
+Remplacer A et B par vos prénoms.
+
 ## 1 · Apprendre le marché, ou apprendre le régime ? — 15 s
+
+**Orateur A**
 
 **Idée principale :** la question qui structure tout le projet.
 
-1. Nous avons entraîné un agent DQN à trader le bitcoin heure par heure.
+1. Se présenter, présenter B. Nous avons entraîné un agent DQN à trader le bitcoin heure par heure.
 2. La vraie question s'est révélée être : apprend-il le marché, ou seulement le régime dans lequel on l'a entraîné ?
 
 ## 2 · Un an pour apprendre, un mois imposé pour juger — 35 s
+
+**Orateur A**
 
 **Idée principale :** le cadre imposé, et une année d'entraînement baissière.
 
@@ -24,6 +35,8 @@ en français.
 
 ## 3 · DQN, codé à la main — 45 s
 
+**Orateur A**
+
 **Idée principale :** DQN est adapté au problème, et nous l'avons implémenté nous-mêmes, sans bibliothèque de RL.
 
 1. Pourquoi DQN : cinq positions, donc des actions discrètes ; off-policy avec replay, donc économe sur un historique unique ; une récompense à chaque heure.
@@ -34,6 +47,8 @@ en français.
 
 ## 4 · Le signal était noyé dans l'échelle — 40 s
 
+**Orateur A**
+
 **Idée principale :** premier diagnostic, premier succès : mettre à l'échelle entrées et cibles.
 
 1. Baseline, 10 seeds : −7.2 % en validation, moyenne des 10 derniers épisodes, plus honnête que le meilleur checkpoint. [results/runs.csv : val_tail_return]
@@ -43,6 +58,8 @@ en français.
 
 ## 5 · Cinq variantes, aucune ne sort du bruit — 25 s
 
+**Orateur A**
+
 **Idée principale :** échec instructif : à 5 seeds, le bruit domine les écarts entre configurations.
 
 1. Double DQN, perte de Huber, 17 features, γ = 0.9, sans levier : un changement à la fois. [LOG E07]
@@ -50,6 +67,8 @@ en français.
 3. Aucune n'est retenue.
 
 ## 6 · L'agent apprend son année par cœur — 50 s
+
+**Orateur A**
 
 **Idée principale :** le vrai problème est la mémorisation ; trois remèdes, trois verdicts.
 
@@ -61,14 +80,19 @@ en français.
 
 ## 7 · Pénaliser la rotation : moins de trades, pic à 0.10 % — 35 s
 
+**Orateur A**
+
 **Idée principale :** la pénalité réduit les trades à chaque palier, et définit la finale v1.
 
 1. On fait varier l'intensité, par unité de position échangée.
 2. Les trades fondent : de 636 à 22. La validation reste dans le bruit à 0.02 %, monte jusqu'à 0.10 % ; à 0.20 %, l'agent devient inerte. [results/summary.csv]
 3. Retenue : 0.10 %, confirmée sur 10 seeds ; +11.7 % en validation, contre −7.2 % pour la baseline.
 4. La règle de choix était écrite avant ces résultats. [LOG E10, E13]
+5. Relais : « Il ne restait plus qu'à passer le test. » B prend la parole.
 
 ## 8 · Le verdict du test — 35 s
+
+**Orateur B** (relais)
 
 **Idée principale :** sur le test, l'amélioration s'effondre.
 
@@ -79,6 +103,8 @@ en français.
 
 ## 9 · La validation récompensait le régime — 40 s
 
+**Orateur B**
+
 **Idée principale :** la validation unique mesurait la cohérence avec le régime d'entraînement, pas la généralisation.
 
 1. Chaque point est un run : 105 au total, 18 configurations, au checkpoint retenu. [results/runs_with_test.csv]
@@ -87,6 +113,8 @@ en français.
 4. Sur 10 seeds, la finale v1 fait même moins bien que la baseline sur le test. [−10.7 % contre −6.8 %]
 
 ## 10 · v2 : juger sur dix régimes, avec des règles écrites avant — 45 s
+
+**Orateur B**
 
 **Idée principale :** changer de protocole plutôt que de configuration.
 
@@ -98,6 +126,8 @@ en français.
 
 ## 11 · Symétriser : le biais systématique disparaît — 45 s
 
+**Orateur B**
+
 **Idée principale :** des mécanismes symétriques suppriment le biais directionnel systématique ; c'est le succès de la v2.
 
 1. Constat du criblage : l'exposition de la finale v1 suit la tendance de son entraînement, corrélation 0.93. La baseline, elle, est longue presque partout : ses positions sont asymétriques, trois longues pour une courte. [selection_exposure_vs_training_trend.csv ; LOG E20]
@@ -107,6 +137,8 @@ en français.
 
 ## 12 · …mais aucune capacité de timing — 40 s
 
+**Orateur B**
+
 **Idée principale :** échec central, démontré : l'agent v2 n'anticipe pas la direction.
 
 1. Test de symétrie : on rejoue chaque modèle sur le même mois retourné en miroir ; un agent qui lit la direction inverserait sa position.
@@ -115,6 +147,8 @@ en français.
 4. Et rester en cash a un meilleur score que toutes nos configurations.
 
 ## 13 · Sur données jamais vues : le risque baisse, le rendement non — 50 s
+
+**Orateur B**
 
 **Idée principale :** les deux contrôles vierges confirment le bilan : biais et risque oui, rendement non.
 
@@ -126,6 +160,8 @@ en français.
 6. Le gain sur la v1 était déclaré non probant d'avance : neutraliser l'exposition aide mécaniquement quand le marché monte.
 
 ## 14 · Deux boucles d'apprentissage — 45 s
+
+**Orateur B**
 
 **Idée principale :** l'agent n'est pas le seul à surapprendre : nous aussi, et cela se corrige de la même façon.
 
