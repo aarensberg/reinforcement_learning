@@ -17,7 +17,9 @@ Le projet comporte deux protocoles successifs, tous deux documentés et reproduc
 
 Liens : consignes `PROJECT_INSTRUCTIONS.md` et `Project_Instruction.ipynb` · journal
 [`LOG.md`](LOG.md) · livrable [`eval/evaluation_results.csv`](eval/evaluation_results.csv) (fonction
-`evaluate_agent` fournie, recopiée à l'identique et vérifiée par un test) · diapositives (Marp)
+`evaluate_agent` fournie, recopiée à l'identique et vérifiée par un test) · présentation orale
+[`presentation/presentation.html`](presentation/presentation.html) (deck autonome hors ligne : ← → naviguer,
+N script, F plein écran ; script oral `presentation/script.md`) · ancien brouillon Marp
 [`PRESENTATION.md`](PRESENTATION.md).
 
 ## Installation
@@ -114,7 +116,9 @@ results/walkforward/            v2 : runs par fold, rapports *.md/*.csv, final_d
 models/final/                   v2 : ensemble soumis (10 × 23 Ko), config, scaler, selection.json
 models/v1_final/, eval/v1/      v1 archivée
 eval/                           evaluation_results.csv (livrable v2), robustness_analysis.md (+ CSV/JSON)
-LOG.md, PRESENTATION.md
+presentation/                   deck oral : deck.html + figures/ (make_figures.py) → presentation.html
+                                 (build_deck.py), script.md, travail/ (idées, découpage, relecture)
+LOG.md, PRESENTATION.md          journal ; ancien brouillon de diapositives (Marp)
 ```
 
 ## Méthode

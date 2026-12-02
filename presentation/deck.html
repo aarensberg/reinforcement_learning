@@ -1,0 +1,422 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Apprendre le marché, ou apprendre le régime ? — DQN BTC/USDT</title>
+<style>
+  :root {
+    --ink: #191919;
+    --ink-2: #666666;
+    --line: #e6e6e6;
+    --baseline: #8a8f98;
+    --v1: #f47230;
+    --v2: #257de0;
+    --good: #0a7d2c;
+    --bad: #c62828;
+    --mid: #a15c00;
+    --notes-w: min(34vw, 560px);
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: #fff; overflow: hidden; }
+  body { font-family: "Helvetica Neue", Helvetica, Arial, sans-serif; color: var(--ink); }
+  #viewport { position: absolute; inset: 0; right: 0; transition: right .25s ease; }
+  body.notes-open #viewport { right: var(--notes-w); }
+  #stage { position: absolute; width: 1600px; height: 900px; left: 50%; top: 50%; transform-origin: 0 0; }
+  .slide { position: absolute; inset: 0; padding: 60px 80px 56px; display: none; flex-direction: column; background: #fff; }
+  .slide.current { display: flex; }
+  h1 { font-size: 50px; font-weight: 650; letter-spacing: -0.012em; line-height: 1.12; margin: 0 0 28px; }
+  .sub { font-size: 24px; color: var(--ink-2); margin: -14px 0 22px; }
+  .body { flex: 1; display: flex; min-height: 0; gap: 48px; align-items: center; }
+  .col { display: flex; flex-direction: column; justify-content: center; gap: 34px; }
+  .foot { font-size: 19px; color: var(--ink-2); margin-top: 14px; }
+  .num { position: absolute; right: 36px; bottom: 22px; font-size: 16px; color: #9a9a9a; }
+  img.fig { display: block; max-width: 100%; max-height: 100%; }
+  .layers { position: relative; }
+  .layers img { display: block; width: 100%; }
+  .layers img + img { position: absolute; inset: 0; }
+  .step { opacity: 0; transition: opacity .35s ease; }
+  .step.on { opacity: 1; }
+  .stat .v { font-size: 64px; font-weight: 650; letter-spacing: -0.02em; line-height: 1; white-space: nowrap; }
+  .stat .l { font-size: 21px; color: var(--ink-2); margin-top: 10px; line-height: 1.3; }
+  .stat.small .v { font-size: 46px; }
+  .chips { display: flex; gap: 18px; justify-content: center; }
+  .chip { font-size: 22px; color: var(--ink); border: 1px solid var(--line); border-radius: 999px; padding: 10px 22px; }
+  .verdict { font-size: 20px; font-weight: 650; letter-spacing: .04em; text-transform: uppercase; }
+  .ok { color: var(--good); } .ko { color: var(--bad); } .half { color: var(--mid); }
+  .swatch { display: inline-block; width: 14px; height: 14px; border-radius: 3px; margin-right: 8px; vertical-align: 1px; }
+  /* title slide */
+  .title-slide { justify-content: center; padding-left: 120px; }
+  .title-slide h1 { font-size: 84px; line-height: 1.05; margin-bottom: 34px; }
+  .title-slide .sub { font-size: 30px; margin: 0; }
+  /* scorecard */
+  table.score { border-collapse: collapse; width: 100%; font-size: 24px; }
+  table.score th { text-align: left; font-weight: 500; color: var(--ink-2); font-size: 21px; padding: 0 24px 16px; border-bottom: 1px solid var(--ink-2); }
+  table.score td { padding: 26px 24px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  table.score td:first-child { font-weight: 650; width: 260px; }
+  table.score .big { font-size: 34px; font-weight: 650; }
+  table.score .det { font-size: 19px; color: var(--ink-2); margin-top: 6px; }
+  table.score .verdict { font-size: 32px; }
+  /* diagrams */
+  svg.diag text { font-family: "Helvetica Neue", Helvetica, Arial, sans-serif; fill: var(--ink); }
+  svg.diag .t { font-size: 26px; font-weight: 650; }
+  svg.diag .s { font-size: var(--s, 19px); fill: var(--ink-2); }
+  svg.diag .box { fill: #fff; stroke: var(--ink); stroke-width: 1.6; }
+  svg.diag .box.learn { stroke: var(--v2); }
+  svg.diag .arr { stroke: var(--ink); stroke-width: 2; fill: none; }
+  svg.diag .arr.learn { stroke: var(--v2); }
+  /* notes panel */
+  #notes { position: fixed; top: 0; right: 0; bottom: 0; width: var(--notes-w); background: #fafafa; border-left: 1px solid #ddd;
+           transform: translateX(100%); transition: transform .25s ease; overflow-y: auto; padding: 28px 30px 40px; font-size: 18px; line-height: 1.45; }
+  body.notes-open #notes { transform: none; }
+  #notes .meta { font-size: 14px; color: var(--ink-2); letter-spacing: .02em; }
+  #notes h2 { font-size: 22px; margin: 8px 0 14px; line-height: 1.25; }
+  #notes p { margin: 0 0 12px; }
+  #notes ol { padding-left: 24px; margin: 0; }
+  #notes li { margin-bottom: 10px; }
+  #notes .arrow { color: var(--v2); font-weight: 650; }
+  #notes .src { color: #9a9a9a; font-size: 14px; }
+  #help { position: fixed; left: 12px; bottom: 10px; font-size: 13px; color: #b0b0b0; transition: opacity .6s; }
+  :fullscreen #help, body.quiet #help { opacity: 0; }
+</style>
+</head>
+<body>
+<div id="viewport"><div id="stage">
+
+<!-- 1 -->
+<section class="slide title-slide">
+  <h1>Apprendre le marché,<br>ou apprendre le régime&nbsp;?</h1>
+  <p class="sub">Un agent DQN pour trader le BTC/USDT heure par heure</p>
+  <p class="sub" style="margin-top:14px;font-size:22px">Deep Reinforcement Learning · Gym Trading Env</p>
+</section>
+
+<!-- 2 -->
+<section class="slide">
+  <h1>Un an pour apprendre, un mois imposé pour juger</h1>
+  <div class="body" style="flex-direction:column;gap:26px">
+    <img class="fig" src="figures/prix_test_masque.svg" alt="Cours du BTC d'août 2025 à septembre 2026 : entraînement −44 %, validation −4.3 %, test masqué">
+    <div class="chips">
+      <span class="chip">frais 0.01 %</span>
+      <span class="chip">positions −1 · 0 · 0.5 · 1 · 2</span>
+      <span class="chip">récompense : log-rendement horaire</span>
+    </div>
+  </div>
+</section>
+
+<!-- 3 -->
+<section class="slide">
+  <h1>DQN, codé à la main</h1>
+  <p class="sub">actions discrètes · off-policy avec replay · récompense dense</p>
+  <div class="body" style="justify-content:center">
+    <svg class="diag" viewBox="0 0 1440 560" width="1440" height="560" role="img" aria-label="Boucle DQN">
+      <defs>
+        <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#191919"/></marker>
+        <marker id="ahb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#257de0"/></marker>
+      </defs>
+      <!-- acting loop -->
+      <rect class="box" x="20" y="110" width="250" height="110" rx="14"/>
+      <text class="t" x="145" y="157" text-anchor="middle">état s</text>
+      <text class="s" x="145" y="190" text-anchor="middle">5 features + position</text>
+      <rect class="box" x="370" y="110" width="290" height="110" rx="14"/>
+      <text class="t" x="515" y="157" text-anchor="middle">Q-réseau 64×64</text>
+      <text class="s" x="515" y="190" text-anchor="middle">une valeur Q par position</text>
+      <rect class="box" x="760" y="110" width="230" height="110" rx="14"/>
+      <text class="t" x="875" y="157" text-anchor="middle">ε-greedy</text>
+      <text class="s" x="875" y="190" text-anchor="middle">argmax en évaluation</text>
+      <rect class="box" x="1090" y="110" width="330" height="110" rx="14"/>
+      <text class="t" x="1255" y="157" text-anchor="middle">TradingEnv</text>
+      <text class="s" x="1255" y="190" text-anchor="middle">r = log-rendement, frais inclus</text>
+      <path class="arr" d="M270,165 H362" marker-end="url(#ah)"/>
+      <path class="arr" d="M660,165 H752" marker-end="url(#ah)"/>
+      <path class="arr" d="M990,165 H1082" marker-end="url(#ah)"/>
+      <path class="arr" d="M1255,110 V60 H145 V102" marker-end="url(#ah)"/>
+      <text class="s" x="700" y="48" text-anchor="middle">état suivant s′</text>
+      <!-- learning loop -->
+      <g class="step" data-step="1">
+        <rect class="box learn" x="1090" y="380" width="330" height="110" rx="14"/>
+        <text class="t" x="1255" y="427" text-anchor="middle">replay buffer 50 k</text>
+        <text class="s" x="1255" y="460" text-anchor="middle">copie de chaque observation</text>
+        <rect class="box learn" x="760" y="380" width="230" height="110" rx="14"/>
+        <text class="t" x="875" y="427" text-anchor="middle">mini-batch 64</text>
+        <text class="s" x="875" y="460" text-anchor="middle">tiré au hasard</text>
+        <rect class="box learn" x="370" y="380" width="290" height="110" rx="14"/>
+        <text class="t" x="515" y="427" text-anchor="middle">r + γ max Q<tspan font-size="18" dy="8">cible</tspan></text>
+        <text class="s" x="515" y="460" text-anchor="middle">réseau cible, synchro /250</text>
+        <path class="arr learn" d="M1255,220 V372" marker-end="url(#ahb)"/>
+        <text class="s" x="1270" y="305">(s, a, r, s′)</text>
+        <path class="arr learn" d="M1090,435 H998" marker-end="url(#ahb)"/>
+        <path class="arr learn" d="M760,435 H668" marker-end="url(#ahb)"/>
+        <path class="arr learn" d="M515,380 V228" marker-end="url(#ahb)"/>
+        <text class="s" x="530" y="305">MSE · Adam</text>
+        <text class="s" x="515" y="525" text-anchor="middle">option : Double DQN</text>
+      </g>
+    </svg>
+  </div>
+  <div class="foot">58 tests · reproductible bit à bit · fonction d'évaluation du sujet recopiée à l'identique</div>
+</section>
+
+<!-- 4 -->
+<section class="slide">
+  <h1>Le signal était noyé dans l'échelle</h1>
+  <div class="body">
+    <div class="col" style="width:360px;flex:none">
+      <div class="stat"><div class="v">Q ≈ 0.1</div><div class="l">valeurs Q de la baseline</div></div>
+      <div class="stat"><div class="v">σ(r) ≈ 0.005</div><div class="l">récompense horaire</div></div>
+    </div>
+    <img class="fig" src="figures/phase1.svg" style="width:1040px" alt="Validation de la baseline et de la phase 1">
+  </div>
+</section>
+
+<!-- 5 -->
+<section class="slide">
+  <h1>Cinq variantes, aucune ne sort du bruit des seeds</h1>
+  <div class="body" style="justify-content:center">
+    <img class="fig" src="figures/phase2.svg" style="height:700px" alt="Validation des variantes de la phase 2, seed par seed">
+  </div>
+</section>
+
+<!-- 6 -->
+<section class="slide">
+  <h1>L'agent apprend son année par cœur</h1>
+  <div class="body" style="flex-direction:column;align-items:stretch;justify-content:center;gap:0">
+  <div style="display:flex;gap:90px;margin:0 0 56px">
+    <div class="stat"><div class="v">+11 355 %</div><div class="l">sur son année, en fin d'entraînement<br>(épisode 30, moyenne de 5 seeds)</div></div>
+    <div class="stat"><div class="v">−44 %</div><div class="l">le marché, même période</div></div>
+  </div>
+  <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:56px;border-top:1px solid var(--line);padding-top:34px">
+    <div class="step" data-step="1">
+      <div class="verdict ok">✓ succès</div>
+      <div style="font-size:30px;font-weight:650;margin:10px 0 18px">Pénalité de rotation</div>
+      <div class="stat small"><div class="v">636 → 179</div><div class="l">trades en validation</div></div>
+    </div>
+    <div class="step" data-step="2">
+      <div class="verdict ko">✗ échec</div>
+      <div style="font-size:30px;font-weight:650;margin:10px 0 18px">3 ans d'historique</div>
+      <div class="stat small"><div class="v">−16.9 %</div><div class="l">en validation : biais long appris<br>sur deux années haussières</div></div>
+    </div>
+    <div class="step" data-step="3">
+      <div class="verdict half">≈ demi-succès</div>
+      <div style="font-size:30px;font-weight:650;margin:10px 0 18px">Réseau 32×32 + L2</div>
+      <div class="stat small"><div class="v">−1.1 %</div><div class="l">en validation ; mémorisation réduite<br>+11 355 % → +1 918 %</div></div>
+    </div>
+  </div>
+  </div>
+</section>
+
+<!-- 7 -->
+<section class="slide">
+  <h1>Pénaliser la rotation : moins de trades, pic à 0.10 %</h1>
+  <div class="body" style="justify-content:center">
+    <img class="fig" src="figures/dose.svg" style="height:700px" alt="Validation selon l'intensité de la pénalité de rotation">
+  </div>
+</section>
+
+<!-- 8 -->
+<section class="slide">
+  <h1>Le verdict du test</h1>
+  <div class="layers" style="width:1440px">
+    <img src="figures/prix_test_masque.svg" alt="Cours du BTC, test masqué">
+    <img class="step" data-step="1" src="figures/prix_test_revele.svg" alt="Cours du BTC, test révélé : +21.12 %">
+  </div>
+  <div class="step" data-step="1" style="display:flex;gap:110px;margin-top:22px;padding-left:20px">
+    <div class="stat"><div class="v" style="color:var(--v1)">−9.85 %</div><div class="l">finale v1, évaluation officielle</div></div>
+    <div class="stat"><div class="v">+21.12 %</div><div class="l">le marché</div></div>
+    <div class="stat"><div class="v">83 %</div><div class="l">du temps à découvert<br>(agent soumis)</div></div>
+  </div>
+</section>
+
+<!-- 9 -->
+<section class="slide">
+  <h1>La validation récompensait le régime, pas la généralisation</h1>
+  <div class="body" style="justify-content:center">
+    <img class="fig" src="figures/val_test.svg" style="height:700px" alt="Rendement de validation contre rendement de test des 105 runs v1">
+  </div>
+</section>
+
+<!-- 10 -->
+<section class="slide">
+  <h1>v2 : juger sur dix régimes, avec des règles écrites avant</h1>
+  <div class="layers" style="width:1440px">
+    <img src="figures/walkforward_1.svg" alt="Folds de sélection">
+    <img class="step" data-step="1" src="figures/walkforward_2.svg" alt="Folds de sélection et folds vierges">
+    <img class="step" data-step="2" src="figures/walkforward_3.svg" alt="Folds, déploiement et test">
+  </div>
+  <div class="foot" style="font-size:24px;color:var(--ink)">score écrit avant les résultats : rendement − instabilité (régimes, seeds) − drawdown − biais &nbsp;·&nbsp; ≤ 150 trades / mois</div>
+</section>
+
+<!-- 11 -->
+<section class="slide">
+  <h1>Symétriser : le biais systématique disparaît</h1>
+  <div class="body">
+    <div class="layers" style="width:1000px;flex:none">
+      <img src="figures/regime_1.svg" alt="Dépendance au régime : baseline et finale v1">
+      <img class="step" data-step="1" src="figures/regime_2.svg" alt="Dépendance au régime : avec la finale v2">
+    </div>
+    <div class="col" style="gap:40px">
+      <div style="font-size:24px;line-height:1.7"><span style="font-size:19px;color:var(--ink-2);letter-spacing:.04em">MÉCANISMES</span><br>série miroir des prix<br>positions symétriques<br>coût d'exposition</div>
+      <div class="stat small step" data-step="1"><div class="v">+0.70 → +0.04</div><div class="l">exposition nette moyenne,<br>baseline → finale v2</div></div>
+    </div>
+  </div>
+</section>
+
+<!-- 12 -->
+<section class="slide">
+  <h1>… mais aucune capacité de timing</h1>
+  <div class="body">
+    <img class="fig" src="figures/symetrie.svg" style="height:690px" alt="Exposition nette sur le mois réel contre le mois miroir, finale v2">
+    <div class="col" style="gap:56px">
+      <div class="stat small"><div class="v">+0.3 % / mois</div><div class="l">rendement moyen, IC 95 % [−1.3 ; +2.1]<br>buy &amp; hold : +0.3 % / mois</div></div>
+      <div class="stat small"><div class="v">cash 0 &gt; v2 −0.079</div><div class="l">score : rester en cash bat la finale v2<br>(et toutes les configurations)</div></div>
+    </div>
+  </div>
+</section>
+
+<!-- 13 -->
+<section class="slide">
+  <h1>Sur données jamais vues : le risque baisse, le rendement non</h1>
+  <div class="body">
+    <table class="score">
+      <tr><th></th><th>4 folds vierges · 2021-2022</th><th>test · évalué une fois</th></tr>
+      <tr>
+        <td>Biais</td>
+        <td><span class="verdict ok">✓</span> <span class="big">exposition réduite</span><div class="det">vs baseline, IC 95 % [+0.16 ; +1.03] · hypothèse pré-enregistrée</div></td>
+        <td><span class="verdict ok">✓</span> <span class="big">+0.09</span><div class="det">exposition nette · ensemble baseline +0.49</div></td>
+      </tr>
+      <tr>
+        <td>Drawdown</td>
+        <td><span class="verdict ok">✓</span> <span class="big">14.9 %</span><div class="det">ensemble baseline 24.2 %</div></td>
+        <td><span class="verdict ok">✓</span> <span class="big">7.5 %</span><div class="det">ensemble baseline 28.1 % · buy &amp; hold 7.7 %</div></td>
+      </tr>
+      <tr>
+        <td>Rendement</td>
+        <td><span class="verdict ko">✗</span> <span class="big">−9.7 % / mois</span><div class="det">ensemble baseline +7.4 % · buy &amp; hold +5.3 %</div></td>
+        <td><span class="verdict ko">✗</span> <span class="big">+1.985 %</span><div class="det">marché +21.12 % · par seed, v2 +6.3 % &lt; baseline +12.2 %</div></td>
+      </tr>
+    </table>
+  </div>
+  <div class="foot">Ensembles de 10 seeds, position initiale 0 ; +1.985 % = évaluation officielle (CSV). Gain v1 → v2 déclaré non probant avant le test.</div>
+</section>
+
+<!-- 14 -->
+<section class="slide">
+  <h1>Deux boucles d'apprentissage</h1>
+  <div class="body" style="flex-direction:column;justify-content:center;gap:30px">
+    <svg class="diag" viewBox="0 0 1440 470" width="1440" height="470" role="img" aria-label="Deux boucles d'apprentissage imbriquées" style="--s:23px">
+      <defs>
+        <marker id="ah2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#191919"/></marker>
+        <marker id="ah3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#f47230"/></marker>
+      </defs>
+      <g class="step" data-step="1">
+        <rect x="250" y="10" width="940" height="450" rx="40" fill="none" stroke="#f47230" stroke-width="2.4"/>
+        <text class="t" x="720" y="60" text-anchor="middle">nous</text>
+        <text class="s" x="720" y="96" text-anchor="middle">ajustons nos configurations</text>
+        <text class="s" x="720" y="126" text-anchor="middle">→ apprenons le régime de la validation</text>
+        <path d="M1190,250 C1290,250 1290,130 1190,110" fill="none" stroke="#f47230" stroke-width="2.4" marker-end="url(#ah3)"/>
+        <text class="s" x="1270" y="190">18 essais,</text>
+        <text class="s" x="1270" y="220">une fenêtre</text>
+      </g>
+      <rect x="430" y="170" width="580" height="240" rx="30" fill="#fff" stroke="#191919" stroke-width="2"/>
+      <text class="t" x="720" y="250" text-anchor="middle">l'agent</text>
+      <text class="s" x="720" y="290" text-anchor="middle">ajuste ses poids</text>
+      <text class="s" x="720" y="322" text-anchor="middle">→ apprend le régime de son année</text>
+      <path d="M1010,340 C1080,340 1080,240 1010,225" fill="none" stroke="#191919" stroke-width="2" marker-end="url(#ah2)"/>
+    </svg>
+    <div class="step" data-step="2" style="font-size:44px;font-weight:650;text-align:center;letter-spacing:-0.01em">Regarder la validation, c'est déjà s'entraîner dessus.</div>
+  </div>
+</section>
+
+</div></div>
+
+<aside id="notes" aria-live="polite"></aside>
+<div id="help">← → naviguer · N notes · F plein écran</div>
+
+<!--NOTES-->
+<script>
+(() => {
+  const slides = [...document.querySelectorAll('.slide')];
+  const stage = document.getElementById('stage');
+  const viewport = document.getElementById('viewport');
+  const notesEl = document.getElementById('notes');
+  const notesData = (() => {
+    const el = document.getElementById('notes-data');
+    return el ? JSON.parse(el.textContent) : [];
+  })();
+  const maxStep = slides.map(s => Math.max(0, ...[...s.querySelectorAll('.step')].map(e => +e.dataset.step)));
+  slides.forEach((s, i) => {
+    const n = document.createElement('div');
+    n.className = 'num';
+    n.textContent = `${i + 1} / ${slides.length}`;
+    s.appendChild(n);
+  });
+
+  let cur = 0, step = 0;
+
+  function fit() {
+    const w = viewport.clientWidth, h = viewport.clientHeight;
+    const k = Math.min(w / 1600, h / 900);
+    stage.style.transform = `translate(${-800 * k}px, ${-450 * k}px) scale(${k})`;
+  }
+
+  function renderNotes() {
+    const n = notesData[cur];
+    notesEl.innerHTML = n
+      ? `<div class="meta">Diapositive ${cur + 1} / ${slides.length} · ${n.duration} · étape ${step} / ${maxStep[cur]}</div><h2>${n.title}</h2>${n.html}`
+      : '<p>Script absent : ouvrir presentation.html (version construite).</p>';
+  }
+
+  function show() {
+    slides.forEach((s, i) => s.classList.toggle('current', i === cur));
+    slides[cur].querySelectorAll('.step').forEach(e => e.classList.toggle('on', +e.dataset.step <= step));
+    renderNotes();
+    history.replaceState(null, '', `#${cur + 1}.${step}`);
+  }
+
+  function next() {
+    if (step < maxStep[cur]) step++;
+    else if (cur < slides.length - 1) { cur++; step = 0; }
+    show();
+  }
+
+  function prev() {
+    if (step > 0) step--;
+    else if (cur > 0) { cur--; step = maxStep[cur]; }
+    show();
+  }
+
+  function toggleFullscreen() {
+    if (document.fullscreenElement) document.exitFullscreen();
+    else document.documentElement.requestFullscreen().catch(() => {});
+  }
+
+  document.addEventListener('keydown', e => {
+    if (e.altKey || e.ctrlKey || e.metaKey) return;
+    const k = e.key;
+    if (k === 'ArrowRight' || k === 'PageDown' || k === ' ') { e.preventDefault(); next(); }
+    else if (k === 'ArrowLeft' || k === 'PageUp') { e.preventDefault(); prev(); }
+    else if (k === 'n' || k === 'N') { document.body.classList.toggle('notes-open'); fit(); }
+    else if (k === 'f' || k === 'F') { toggleFullscreen(); }
+    else if (k === 'Home') { cur = 0; step = 0; show(); }
+    else if (k === 'End') { cur = slides.length - 1; step = maxStep[cur]; show(); }
+    document.body.classList.add('quiet');
+  });
+
+  viewport.addEventListener('transitionend', fit);
+  window.addEventListener('resize', fit);
+  document.addEventListener('fullscreenchange', fit);
+
+  // Read "#slide.step" from the URL (on load and when edited by hand).
+  function fromHash() {
+    const m = location.hash.match(/^#(\d+)(?:\.(\d+))?$/);
+    if (!m) return false;
+    cur = Math.min(Math.max(+m[1] - 1, 0), slides.length - 1);
+    step = Math.min(+(m[2] || 0), maxStep[cur]);
+    return true;
+  }
+  window.addEventListener('hashchange', () => { if (fromHash()) show(); });
+  fromHash();
+  fit();
+  show();
+})();
+</script>
+</body>
+</html>

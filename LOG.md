@@ -798,3 +798,36 @@ fichiers, commandes, résultat observé.
      initiale 0 (+2.3 %), distinct du CSV officiel (+1.985 %, positions initiales aléatoires).
 - **État final** : `uv run pytest` → 58 passed ; `uv run ruff check .` → All checks passed ;
   arbre git propre après ce commit.
+
+## 2026-12-02 — E28 : Présentation orale (deck HTML autonome, script, relecture n°4)
+
+- **Décision** : remplacer le brouillon Marp `PRESENTATION.md` par un deck HTML autonome
+  `presentation/presentation.html` (14 diapositives, ~9 min) et un script oral `presentation/script.md`.
+  Fond blanc, peu de texte, figures produites depuis les fichiers de résultats ; animations limitées
+  aux révélations commentées (boucle d'apprentissage du DQN, verdicts, test, construction du
+  walk-forward, finale v2, seconde boucle). Récit : v1 → échec sur le test → v2 → bilan ; conclusion :
+  l'expérimentateur est une seconde boucle d'apprentissage qui surapprend sa fenêtre de validation.
+- **Alternatives** : garder Marp (pas d'étapes d'animation fines ni de panneau de script) ; un
+  service de diapositives en ligne (écarté : le deck doit s'ouvrir hors ligne, avec des raccourcis
+  précis ← → N F). HTML + JS vanilla, figures SVG matplotlib inlinées en data URI, script injecté en
+  JSON : un seul fichier, aucune requête réseau (vérifié dans Chrome, contexte hors ligne).
+- **Commandes** : `uv run python presentation/make_figures.py` (12 SVG dans `presentation/figures/`,
+  lus depuis `results/` et `eval/` ; aucun entraînement, aucune évaluation relancée) puis
+  `uv run python presentation/build_deck.py` (refuse un deck dont le nombre de diapositives diffère
+  du script, ou qui contient une ressource externe).
+- **Travail préparatoire conservé** : `presentation/travail/01_idees.md` (65 idées),
+  `02_chronologie.md`, `03_decoupage.md`, `04_relecture.md` (rapport du relecteur indépendant n°4,
+  tel quel), `05_correctifs.md` (suite donnée à chaque correctif).
+- **Relecture n°4** (sous-agent sans accès à notre raisonnement) : 2 correctifs P1, 10 P2, 14 P3.
+  Principaux : libellé faux « +11 355 % rejoué » (c'est le rendement de l'épisode d'entraînement 30
+  de `norm_rscale`, pas un rejeu glouton) ; tableau du bilan mélangeant moyennes des seeds et
+  ensembles (désormais tout en ensembles : drawdown folds vierges 14.9 % contre 24.2 %, rendement
+  −9.7 % contre +7.4 %) ; « 80 % à découvert » (moyenne des 10 seeds) remplacé par 83 % (agent
+  soumis) ; titre « dose-réponse » contredit par le point 0.02 % ; affirmation sur le biais long de la
+  baseline déjà rectifiée en E20 ; durée orale trop longue (script ramené à ~1 020 mots).
+- **Rectifications d'entrées antérieures (sans réécrire l'historique)** : le marché de la fenêtre
+  d'entraînement v1 fait **−43.99 %** (`train_market_return`), et non −45 % (E11, E15,
+  `PRESENTATION.md`) ; `p2_ddqn` fait **−1.849 %** en validation, soit −1.8 % et non −1.9 % (E07).
+- **Résultat** : deck et script cohérents chiffre par chiffre avec les fichiers de résultats ;
+  raccourcis ← → (étapes puis diapositives), N (panneau du script), F (plein écran), Home/End et
+  ancre `#diapo.étape` testés ; aucun débordement à 1600×900 ; README pointe vers le deck.

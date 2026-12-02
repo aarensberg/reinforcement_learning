@@ -4,6 +4,9 @@ paginate: true
 title: DQN BTC/USDT — généraliser sans regarder le test
 ---
 
+<!-- Ancien brouillon, remplacé par presentation/presentation.html (LOG E28). Rectifications :
+     année d'entraînement −44 % (−43.99 %), pas −45 %. -->
+
 <!-- Diapositives au format Marp (https://marp.app) : `npx @marp-team/marp-cli PRESENTATION.md --pdf`
      ou extension VS Code « Marp ». Durée cible : 10 min. Tous les chiffres proviennent des fichiers
      cités ; chronologie et preuves dans LOG.md. -->
