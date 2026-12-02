@@ -18,8 +18,8 @@ Le projet comporte deux protocoles successifs, tous deux documentés et reproduc
 Liens : consignes `PROJECT_INSTRUCTIONS.md` et `Project_Instruction.ipynb` · journal
 [`LOG.md`](LOG.md) · livrable [`eval/evaluation_results.csv`](eval/evaluation_results.csv) (fonction
 `evaluate_agent` fournie, recopiée à l'identique et vérifiée par un test) · présentation orale
-[`presentation/presentation.html`](presentation/presentation.html) (deck autonome hors ligne : ← → naviguer,
-N script, F plein écran ; script oral `presentation/script.md`) · ancien brouillon Marp
+[`presentation/presentation.html`](presentation/presentation.html) (deck autonome hors ligne, diapositives en
+anglais : ← → naviguer, N script, F plein écran ; script oral en français `presentation/script.md`) · ancien brouillon Marp
 [`PRESENTATION.md`](PRESENTATION.md).
 
 ## Installation

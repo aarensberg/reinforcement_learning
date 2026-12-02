@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="fr">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Apprendre le marché, ou apprendre le régime ? — DQN BTC/USDT</title>
+<title>Learning the market, or learning the regime? — DQN BTC/USDT</title>
 <style>
   :root {
     --ink: #191919;
@@ -85,119 +85,119 @@
 
 <!-- 1 -->
 <section class="slide title-slide">
-  <h1>Apprendre le marché,<br>ou apprendre le régime&nbsp;?</h1>
-  <p class="sub">Un agent DQN pour trader le BTC/USDT heure par heure</p>
+  <h1>Learning the market,<br>or learning the regime?</h1>
+  <p class="sub">A DQN agent trading BTC/USDT hour by hour</p>
   <p class="sub" style="margin-top:14px;font-size:22px">Deep Reinforcement Learning · Gym Trading Env</p>
 </section>
 
 <!-- 2 -->
 <section class="slide">
-  <h1>Un an pour apprendre, un mois imposé pour juger</h1>
+  <h1>One year to learn, one imposed month to judge</h1>
   <div class="body" style="flex-direction:column;gap:26px">
-    <img class="fig" src="figures/prix_test_masque.svg" alt="Cours du BTC d'août 2025 à septembre 2026 : entraînement −44 %, validation −4.3 %, test masqué">
+    <img class="fig" src="figures/prix_test_masque.svg" alt="BTC price from August 2025 to September 2026: training −44%, validation −4.3%, test hidden">
     <div class="chips">
-      <span class="chip">frais 0.01 %</span>
+      <span class="chip">fees 0.01%</span>
       <span class="chip">positions −1 · 0 · 0.5 · 1 · 2</span>
-      <span class="chip">récompense : log-rendement horaire</span>
+      <span class="chip">reward: hourly log-return</span>
     </div>
   </div>
 </section>
 
 <!-- 3 -->
 <section class="slide">
-  <h1>DQN, codé à la main</h1>
-  <p class="sub">actions discrètes · off-policy avec replay · récompense dense</p>
+  <h1>DQN, coded from scratch</h1>
+  <p class="sub">discrete actions · off-policy with replay · dense reward</p>
   <div class="body" style="justify-content:center">
-    <svg class="diag" viewBox="0 0 1440 560" width="1440" height="560" role="img" aria-label="Boucle DQN">
+    <svg class="diag" viewBox="0 0 1440 560" width="1440" height="560" role="img" aria-label="DQN loop">
       <defs>
         <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#191919"/></marker>
         <marker id="ahb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#257de0"/></marker>
       </defs>
       <!-- acting loop -->
       <rect class="box" x="20" y="110" width="250" height="110" rx="14"/>
-      <text class="t" x="145" y="157" text-anchor="middle">état s</text>
+      <text class="t" x="145" y="157" text-anchor="middle">state s</text>
       <text class="s" x="145" y="190" text-anchor="middle">5 features + position</text>
       <rect class="box" x="370" y="110" width="290" height="110" rx="14"/>
-      <text class="t" x="515" y="157" text-anchor="middle">Q-réseau 64×64</text>
-      <text class="s" x="515" y="190" text-anchor="middle">une valeur Q par position</text>
+      <text class="t" x="515" y="157" text-anchor="middle">Q-network 64×64</text>
+      <text class="s" x="515" y="190" text-anchor="middle">one Q-value per position</text>
       <rect class="box" x="760" y="110" width="230" height="110" rx="14"/>
       <text class="t" x="875" y="157" text-anchor="middle">ε-greedy</text>
-      <text class="s" x="875" y="190" text-anchor="middle">argmax en évaluation</text>
+      <text class="s" x="875" y="190" text-anchor="middle">argmax at evaluation</text>
       <rect class="box" x="1090" y="110" width="330" height="110" rx="14"/>
       <text class="t" x="1255" y="157" text-anchor="middle">TradingEnv</text>
-      <text class="s" x="1255" y="190" text-anchor="middle">r = log-rendement, frais inclus</text>
+      <text class="s" x="1255" y="190" text-anchor="middle">r = log-return, net of fees</text>
       <path class="arr" d="M270,165 H362" marker-end="url(#ah)"/>
       <path class="arr" d="M660,165 H752" marker-end="url(#ah)"/>
       <path class="arr" d="M990,165 H1082" marker-end="url(#ah)"/>
       <path class="arr" d="M1255,110 V60 H145 V102" marker-end="url(#ah)"/>
-      <text class="s" x="700" y="48" text-anchor="middle">état suivant s′</text>
+      <text class="s" x="700" y="48" text-anchor="middle">next state s′</text>
       <!-- learning loop -->
       <g class="step" data-step="1">
         <rect class="box learn" x="1090" y="380" width="330" height="110" rx="14"/>
-        <text class="t" x="1255" y="427" text-anchor="middle">replay buffer 50 k</text>
-        <text class="s" x="1255" y="460" text-anchor="middle">copie de chaque observation</text>
+        <text class="t" x="1255" y="427" text-anchor="middle">replay buffer 50k</text>
+        <text class="s" x="1255" y="460" text-anchor="middle">copy of each observation</text>
         <rect class="box learn" x="760" y="380" width="230" height="110" rx="14"/>
         <text class="t" x="875" y="427" text-anchor="middle">mini-batch 64</text>
-        <text class="s" x="875" y="460" text-anchor="middle">tiré au hasard</text>
+        <text class="s" x="875" y="460" text-anchor="middle">sampled at random</text>
         <rect class="box learn" x="370" y="380" width="290" height="110" rx="14"/>
-        <text class="t" x="515" y="427" text-anchor="middle">r + γ max Q<tspan font-size="18" dy="8">cible</tspan></text>
-        <text class="s" x="515" y="460" text-anchor="middle">réseau cible, synchro /250</text>
+        <text class="t" x="515" y="427" text-anchor="middle">r + γ max Q<tspan font-size="18" dy="8">target</tspan></text>
+        <text class="s" x="515" y="460" text-anchor="middle">target network, sync /250</text>
         <path class="arr learn" d="M1255,220 V372" marker-end="url(#ahb)"/>
         <text class="s" x="1270" y="305">(s, a, r, s′)</text>
         <path class="arr learn" d="M1090,435 H998" marker-end="url(#ahb)"/>
         <path class="arr learn" d="M760,435 H668" marker-end="url(#ahb)"/>
         <path class="arr learn" d="M515,380 V228" marker-end="url(#ahb)"/>
         <text class="s" x="530" y="305">MSE · Adam</text>
-        <text class="s" x="515" y="525" text-anchor="middle">option : Double DQN</text>
+        <text class="s" x="515" y="525" text-anchor="middle">option: Double DQN</text>
       </g>
     </svg>
   </div>
-  <div class="foot">58 tests · reproductible bit à bit · fonction d'évaluation du sujet recopiée à l'identique</div>
+  <div class="foot">58 tests · bit-for-bit reproducible · evaluation function copied verbatim from the assignment</div>
 </section>
 
 <!-- 4 -->
 <section class="slide">
-  <h1>Le signal était noyé dans l'échelle</h1>
+  <h1>The signal was drowned by the scale</h1>
   <div class="body">
     <div class="col" style="width:360px;flex:none">
-      <div class="stat"><div class="v">Q ≈ 0.1</div><div class="l">valeurs Q de la baseline</div></div>
-      <div class="stat"><div class="v">σ(r) ≈ 0.005</div><div class="l">récompense horaire</div></div>
+      <div class="stat"><div class="v">Q ≈ 0.1</div><div class="l">baseline Q-values</div></div>
+      <div class="stat"><div class="v">σ(r) ≈ 0.005</div><div class="l">hourly reward</div></div>
     </div>
-    <img class="fig" src="figures/phase1.svg" style="width:1040px" alt="Validation de la baseline et de la phase 1">
+    <img class="fig" src="figures/phase1.svg" style="width:1040px" alt="Validation of the baseline and phase 1">
   </div>
 </section>
 
 <!-- 5 -->
 <section class="slide">
-  <h1>Cinq variantes, aucune ne sort du bruit des seeds</h1>
+  <h1>Five variants, none rises above seed noise</h1>
   <div class="body" style="justify-content:center">
-    <img class="fig" src="figures/phase2.svg" style="height:700px" alt="Validation des variantes de la phase 2, seed par seed">
+    <img class="fig" src="figures/phase2.svg" style="height:700px" alt="Validation of the phase 2 variants, seed by seed">
   </div>
 </section>
 
 <!-- 6 -->
 <section class="slide">
-  <h1>L'agent apprend son année par cœur</h1>
+  <h1>The agent memorises its year</h1>
   <div class="body" style="flex-direction:column;align-items:stretch;justify-content:center;gap:0">
   <div style="display:flex;gap:90px;margin:0 0 56px">
-    <div class="stat"><div class="v">+11 355 %</div><div class="l">sur son année, en fin d'entraînement<br>(épisode 30, moyenne de 5 seeds)</div></div>
-    <div class="stat"><div class="v">−44 %</div><div class="l">le marché, même période</div></div>
+    <div class="stat"><div class="v">+11,355%</div><div class="l">on its own year, end of training<br>(episode 30, mean of 5 seeds)</div></div>
+    <div class="stat"><div class="v">−44%</div><div class="l">the market, same period</div></div>
   </div>
   <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:56px;border-top:1px solid var(--line);padding-top:34px">
     <div class="step" data-step="1">
-      <div class="verdict ok">✓ succès</div>
-      <div style="font-size:30px;font-weight:650;margin:10px 0 18px">Pénalité de rotation</div>
-      <div class="stat small"><div class="v">636 → 179</div><div class="l">trades en validation</div></div>
+      <div class="verdict ok">✓ success</div>
+      <div style="font-size:30px;font-weight:650;margin:10px 0 18px">Turnover penalty</div>
+      <div class="stat small"><div class="v">636 → 179</div><div class="l">trades in validation</div></div>
     </div>
     <div class="step" data-step="2">
-      <div class="verdict ko">✗ échec</div>
-      <div style="font-size:30px;font-weight:650;margin:10px 0 18px">3 ans d'historique</div>
-      <div class="stat small"><div class="v">−16.9 %</div><div class="l">en validation : biais long appris<br>sur deux années haussières</div></div>
+      <div class="verdict ko">✗ failure</div>
+      <div style="font-size:30px;font-weight:650;margin:10px 0 18px">3 years of history</div>
+      <div class="stat small"><div class="v">−16.9%</div><div class="l">in validation: long bias learnt<br>from two bull years</div></div>
     </div>
     <div class="step" data-step="3">
-      <div class="verdict half">≈ demi-succès</div>
-      <div style="font-size:30px;font-weight:650;margin:10px 0 18px">Réseau 32×32 + L2</div>
-      <div class="stat small"><div class="v">−1.1 %</div><div class="l">en validation ; mémorisation réduite<br>+11 355 % → +1 918 %</div></div>
+      <div class="verdict half">≈ partial success</div>
+      <div style="font-size:30px;font-weight:650;margin:10px 0 18px">32×32 network + L2</div>
+      <div class="stat small"><div class="v">−1.1%</div><div class="l">in validation; memorisation reduced<br>+11,355% → +1,918%</div></div>
     </div>
   </div>
   </div>
@@ -205,130 +205,130 @@
 
 <!-- 7 -->
 <section class="slide">
-  <h1>Pénaliser la rotation : moins de trades, pic à 0.10 %</h1>
+  <h1>Penalising turnover: fewer trades, peak at 0.10%</h1>
   <div class="body" style="justify-content:center">
-    <img class="fig" src="figures/dose.svg" style="height:700px" alt="Validation selon l'intensité de la pénalité de rotation">
+    <img class="fig" src="figures/dose.svg" style="height:700px" alt="Validation by turnover penalty strength">
   </div>
 </section>
 
 <!-- 8 -->
 <section class="slide">
-  <h1>Le verdict du test</h1>
+  <h1>The test verdict</h1>
   <div class="layers" style="width:1440px">
-    <img src="figures/prix_test_masque.svg" alt="Cours du BTC, test masqué">
-    <img class="step" data-step="1" src="figures/prix_test_revele.svg" alt="Cours du BTC, test révélé : +21.12 %">
+    <img src="figures/prix_test_masque.svg" alt="BTC price, test hidden">
+    <img class="step" data-step="1" src="figures/prix_test_revele.svg" alt="BTC price, test revealed: +21.12%">
   </div>
   <div class="step" data-step="1" style="display:flex;gap:110px;margin-top:22px;padding-left:20px">
-    <div class="stat"><div class="v" style="color:var(--v1)">−9.85 %</div><div class="l">finale v1, évaluation officielle</div></div>
-    <div class="stat"><div class="v">+21.12 %</div><div class="l">le marché</div></div>
-    <div class="stat"><div class="v">83 %</div><div class="l">du temps à découvert<br>(agent soumis)</div></div>
+    <div class="stat"><div class="v" style="color:var(--v1)">−9.85%</div><div class="l">v1 final, official evaluation</div></div>
+    <div class="stat"><div class="v">+21.12%</div><div class="l">the market</div></div>
+    <div class="stat"><div class="v">83%</div><div class="l">of the time short<br>(submitted agent)</div></div>
   </div>
 </section>
 
 <!-- 9 -->
 <section class="slide">
-  <h1>La validation récompensait le régime, pas la généralisation</h1>
+  <h1>Validation rewarded the regime, not generalisation</h1>
   <div class="body" style="justify-content:center">
-    <img class="fig" src="figures/val_test.svg" style="height:700px" alt="Rendement de validation contre rendement de test des 105 runs v1">
+    <img class="fig" src="figures/val_test.svg" style="height:700px" alt="Validation return vs test return of the 105 v1 runs">
   </div>
 </section>
 
 <!-- 10 -->
 <section class="slide">
-  <h1>v2 : juger sur dix régimes, avec des règles écrites avant</h1>
+  <h1>v2: judge on ten regimes, with rules written in advance</h1>
   <div class="layers" style="width:1440px">
-    <img src="figures/walkforward_1.svg" alt="Folds de sélection">
-    <img class="step" data-step="1" src="figures/walkforward_2.svg" alt="Folds de sélection et folds vierges">
-    <img class="step" data-step="2" src="figures/walkforward_3.svg" alt="Folds, déploiement et test">
+    <img src="figures/walkforward_1.svg" alt="Selection folds">
+    <img class="step" data-step="1" src="figures/walkforward_2.svg" alt="Selection folds and untouched folds">
+    <img class="step" data-step="2" src="figures/walkforward_3.svg" alt="Folds, deployment and test">
   </div>
-  <div class="foot" style="font-size:24px;color:var(--ink)">score écrit avant les résultats : rendement − instabilité (régimes, seeds) − drawdown − biais &nbsp;·&nbsp; ≤ 150 trades / mois</div>
+  <div class="foot" style="font-size:24px;color:var(--ink)">score written before any result: return − instability (regimes, seeds) − drawdown − bias &nbsp;·&nbsp; ≤ 150 trades / month</div>
 </section>
 
 <!-- 11 -->
 <section class="slide">
-  <h1>Symétriser : le biais systématique disparaît</h1>
+  <h1>Symmetrise: the systematic bias disappears</h1>
   <div class="body">
     <div class="layers" style="width:1000px;flex:none">
-      <img src="figures/regime_1.svg" alt="Dépendance au régime : baseline et finale v1">
-      <img class="step" data-step="1" src="figures/regime_2.svg" alt="Dépendance au régime : avec la finale v2">
+      <img src="figures/regime_1.svg" alt="Regime dependence: baseline and v1 final">
+      <img class="step" data-step="1" src="figures/regime_2.svg" alt="Regime dependence: with the v2 final">
     </div>
     <div class="col" style="gap:40px">
-      <div style="font-size:24px;line-height:1.7"><span style="font-size:19px;color:var(--ink-2);letter-spacing:.04em">MÉCANISMES</span><br>série miroir des prix<br>positions symétriques<br>coût d'exposition</div>
-      <div class="stat small step" data-step="1"><div class="v">+0.70 → +0.04</div><div class="l">exposition nette moyenne,<br>baseline → finale v2</div></div>
+      <div style="font-size:24px;line-height:1.7"><span style="font-size:19px;color:var(--ink-2);letter-spacing:.04em">MECHANISMS</span><br>mirrored price series<br>symmetric positions<br>exposure cost</div>
+      <div class="stat small step" data-step="1"><div class="v">+0.70 → +0.04</div><div class="l">mean net exposure,<br>baseline → v2 final</div></div>
     </div>
   </div>
 </section>
 
 <!-- 12 -->
 <section class="slide">
-  <h1>… mais aucune capacité de timing</h1>
+  <h1>… but no timing ability</h1>
   <div class="body">
-    <img class="fig" src="figures/symetrie.svg" style="height:690px" alt="Exposition nette sur le mois réel contre le mois miroir, finale v2">
+    <img class="fig" src="figures/symetrie.svg" style="height:690px" alt="Net exposure on the real month vs the mirrored month, v2 final">
     <div class="col" style="gap:56px">
-      <div class="stat small"><div class="v">+0.3 % / mois</div><div class="l">rendement moyen, IC 95 % [−1.3 ; +2.1]<br>buy &amp; hold : +0.3 % / mois</div></div>
-      <div class="stat small"><div class="v">cash 0 &gt; v2 −0.079</div><div class="l">score : rester en cash bat la finale v2<br>(et toutes les configurations)</div></div>
+      <div class="stat small"><div class="v">+0.3% / month</div><div class="l">mean return, 95% CI [−1.3, +2.1]<br>buy &amp; hold: +0.3% / month</div></div>
+      <div class="stat small"><div class="v">cash 0 &gt; v2 −0.079</div><div class="l">score: staying in cash beats the v2 final<br>(and every configuration)</div></div>
     </div>
   </div>
 </section>
 
 <!-- 13 -->
 <section class="slide">
-  <h1>Sur données jamais vues : le risque baisse, le rendement non</h1>
+  <h1>On unseen data: risk goes down, return does not</h1>
   <div class="body">
     <table class="score">
-      <tr><th></th><th>4 folds vierges · 2021-2022</th><th>test · évalué une fois</th></tr>
+      <tr><th></th><th>4 untouched folds · 2021-2022</th><th>test · evaluated once</th></tr>
       <tr>
-        <td>Biais</td>
-        <td><span class="verdict ok">✓</span> <span class="big">exposition réduite</span><div class="det">vs baseline, IC 95 % [+0.16 ; +1.03] · hypothèse pré-enregistrée</div></td>
-        <td><span class="verdict ok">✓</span> <span class="big">+0.09</span><div class="det">exposition nette · ensemble baseline +0.49</div></td>
+        <td>Bias</td>
+        <td><span class="verdict ok">✓</span> <span class="big">lower exposure</span><div class="det">vs baseline, 95% CI [+0.16, +1.03] · pre-registered hypothesis</div></td>
+        <td><span class="verdict ok">✓</span> <span class="big">+0.09</span><div class="det">net exposure · baseline ensemble +0.49</div></td>
       </tr>
       <tr>
         <td>Drawdown</td>
-        <td><span class="verdict ok">✓</span> <span class="big">14.9 %</span><div class="det">ensemble baseline 24.2 %</div></td>
-        <td><span class="verdict ok">✓</span> <span class="big">7.5 %</span><div class="det">ensemble baseline 28.1 % · buy &amp; hold 7.7 %</div></td>
+        <td><span class="verdict ok">✓</span> <span class="big">14.9%</span><div class="det">baseline ensemble 24.2%</div></td>
+        <td><span class="verdict ok">✓</span> <span class="big">7.5%</span><div class="det">baseline ensemble 28.1% · buy &amp; hold 7.7%</div></td>
       </tr>
       <tr>
-        <td>Rendement</td>
-        <td><span class="verdict ko">✗</span> <span class="big">−9.7 % / mois</span><div class="det">ensemble baseline +7.4 % · buy &amp; hold +5.3 %</div></td>
-        <td><span class="verdict ko">✗</span> <span class="big">+1.985 %</span><div class="det">marché +21.12 % · par seed, v2 +6.3 % &lt; baseline +12.2 %</div></td>
+        <td>Return</td>
+        <td><span class="verdict ko">✗</span> <span class="big">−9.7% / month</span><div class="det">baseline ensemble +7.4% · buy &amp; hold +5.3%</div></td>
+        <td><span class="verdict ko">✗</span> <span class="big">+1.985%</span><div class="det">market +21.12% · per seed, v2 +6.3% &lt; baseline +12.2%</div></td>
       </tr>
     </table>
   </div>
-  <div class="foot">Ensembles de 10 seeds, position initiale 0 ; +1.985 % = évaluation officielle (CSV). Gain v1 → v2 déclaré non probant avant le test.</div>
+  <div class="foot">10-seed ensembles, initial position 0; +1.985% = official evaluation (CSV). v1 → v2 gain declared inconclusive before the test.</div>
 </section>
 
 <!-- 14 -->
 <section class="slide">
-  <h1>Deux boucles d'apprentissage</h1>
+  <h1>Two learning loops</h1>
   <div class="body" style="flex-direction:column;justify-content:center;gap:30px">
-    <svg class="diag" viewBox="0 0 1440 470" width="1440" height="470" role="img" aria-label="Deux boucles d'apprentissage imbriquées" style="--s:23px">
+    <svg class="diag" viewBox="0 0 1440 470" width="1440" height="470" role="img" aria-label="Two nested learning loops" style="--s:23px">
       <defs>
         <marker id="ah2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#191919"/></marker>
         <marker id="ah3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#f47230"/></marker>
       </defs>
       <g class="step" data-step="1">
         <rect x="250" y="10" width="940" height="450" rx="40" fill="none" stroke="#f47230" stroke-width="2.4"/>
-        <text class="t" x="720" y="60" text-anchor="middle">nous</text>
-        <text class="s" x="720" y="96" text-anchor="middle">ajustons nos configurations</text>
-        <text class="s" x="720" y="126" text-anchor="middle">→ apprenons le régime de la validation</text>
+        <text class="t" x="720" y="60" text-anchor="middle">we</text>
+        <text class="s" x="720" y="96" text-anchor="middle">tune our configurations</text>
+        <text class="s" x="720" y="126" text-anchor="middle">→ learn the regime of the validation window</text>
         <path d="M1190,250 C1290,250 1290,130 1190,110" fill="none" stroke="#f47230" stroke-width="2.4" marker-end="url(#ah3)"/>
-        <text class="s" x="1270" y="190">18 essais,</text>
-        <text class="s" x="1270" y="220">une fenêtre</text>
+        <text class="s" x="1270" y="190">18 trials,</text>
+        <text class="s" x="1270" y="220">one window</text>
       </g>
       <rect x="430" y="170" width="580" height="240" rx="30" fill="#fff" stroke="#191919" stroke-width="2"/>
-      <text class="t" x="720" y="250" text-anchor="middle">l'agent</text>
-      <text class="s" x="720" y="290" text-anchor="middle">ajuste ses poids</text>
-      <text class="s" x="720" y="322" text-anchor="middle">→ apprend le régime de son année</text>
+      <text class="t" x="720" y="250" text-anchor="middle">the agent</text>
+      <text class="s" x="720" y="290" text-anchor="middle">tunes its weights</text>
+      <text class="s" x="720" y="322" text-anchor="middle">→ learns the regime of its year</text>
       <path d="M1010,340 C1080,340 1080,240 1010,225" fill="none" stroke="#191919" stroke-width="2" marker-end="url(#ah2)"/>
     </svg>
-    <div class="step" data-step="2" style="font-size:44px;font-weight:650;text-align:center;letter-spacing:-0.01em">Regarder la validation, c'est déjà s'entraîner dessus.</div>
+    <div class="step" data-step="2" style="font-size:44px;font-weight:650;text-align:center;letter-spacing:-0.01em">Looking at the validation set is already training on it.</div>
   </div>
 </section>
 
 </div></div>
 
 <aside id="notes" aria-live="polite"></aside>
-<div id="help">← → naviguer · N notes · F plein écran</div>
+<div id="help">← → navigate · N notes · F full screen</div>
 
 <!--NOTES-->
 <script>

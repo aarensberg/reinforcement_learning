@@ -831,3 +831,11 @@ fichiers, commandes, résultat observé.
 - **Résultat** : deck et script cohérents chiffre par chiffre avec les fichiers de résultats ;
   raccourcis ← → (étapes puis diapositives), N (panneau du script), F (plein écran), Home/End et
   ancre `#diapo.étape` testés ; aucun débordement à 1600×900 ; README pointe vers le deck.
+
+## 2026-12-02 — E29 : Diapositives traduites en anglais, script oral conservé en français
+
+- **Décision** : tout le texte visible du deck passe en anglais : titres, libellés, tableau, schémas, figures SVG et aide. Le script oral (`presentation/script.md`, panneau N) reste en français, à la demande.
+- **Conventions** : typographie anglaise. Pas d'espace avant « % » (+21.12%), séparateur de milliers « , » (+11,355%), intervalles « 95% CI [−1.3, +2.1] », prix « $130k ». Les chiffres sont inchangés et sont tous relus depuis les mêmes fichiers.
+- **Alternative écartée** : garder deux versions, française et anglaise, en parallèle. Cela doublerait la maintenance et le risque d'incohérence chiffrée. La version française reste disponible dans l'historique git (805e659).
+- **Commandes** : `uv run python presentation/make_figures.py` puis `uv run python presentation/build_deck.py`.
+- **Résultat** : le test Chrome hors ligne est inchangé (24 états, N, F, ancre, aucun débordement, aucune requête). Les titres du panneau N restent ceux du script, en français.

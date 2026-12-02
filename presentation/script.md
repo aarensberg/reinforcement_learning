@@ -2,7 +2,8 @@
 
 Durée cible : 9 min 05 s (limite 10 min). Chaque diapositive : l'idée principale, puis les points à
 mentionner absolument, dans l'ordre. « → » = appuyer sur la flèche droite (animation). Les sources
-entre crochets servent aux questions et ne se disent pas.
+entre crochets servent aux questions et ne se disent pas. Les diapositives sont en anglais ; le script reste
+en français.
 
 ## 1 · Apprendre le marché, ou apprendre le régime ? — 15 s
 
