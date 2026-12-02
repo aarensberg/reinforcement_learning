@@ -847,6 +847,6 @@ fichiers, commandes, résultat observé.
 - **Justification** : le relais tombe sur le pivot du récit, entre ce que nous avons construit et ce que le test nous a appris. Aucune partie n'est coupée. B présente la v2 de bout en bout, et la conclusion en découle.
 - **Alternatives écartées** :
   - Relais après la slide 9 : la v1 resterait entière chez A, mais l'écart serait de 59/41 (A 320 s, B 225 s).
-  - Rendre la conclusion à A, qui avait posé la question : l'équilibre serait le même dans l'autre sens (55/45), au prix d'un second relais juste avant la chute.
-  - Alterner par partie (1-3, 4-9, 10-14) : les parts seraient déséquilibrées et il y aurait plus de relais, sans gain logique.
+  - Rendre la conclusion à A, qui avait posé la question : A 290 s contre B 255 s, mais 56 % des mots pour A, au prix d'un second relais juste avant la chute.
+  - Alterner par partie (1-3, 4-9, 10-14) : A 320 s contre B 225 s (61 % des mots), donc des parts déséquilibrées et il y aurait plus de relais, sans gain logique.
 - **Mise en œuvre** : `presentation/script.md` indique l'orateur de chaque slide, ce qui apparaît dans le panneau N. Il contient aussi la phrase de relais à la fin de la slide 7, et la présentation de B à la slide 1.
