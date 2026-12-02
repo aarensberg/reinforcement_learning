@@ -842,7 +842,7 @@ fichiers, commandes, résultat observé.
 
 ## 2026-12-02 — E30 : Répartition de l'oral entre les deux orateurs
 
-- **Décision** : l'orateur A présente les slides 1 à 7 : le cadre, le DQN et l'optimisation v1, jusqu'au choix figé. L'orateur B présente les slides 8 à 14 : le verdict du test, son diagnostic, la v2, le bilan et la conclusion. Il n'y a qu'un relais, avant « Le verdict du test ».
+- **Décision** : l'orateur A (Alessandro) présente les slides 1 à 7 : le cadre, le DQN et l'optimisation v1, jusqu'au choix figé. L'orateur B (Thomas) présente les slides 8 à 14 : le verdict du test, son diagnostic, la v2, le bilan et la conclusion. Il n'y a qu'un relais, avant « Le verdict du test ».
 - **Équilibre** : A parle 245 s pour 481 mots (46 %), B parle 300 s pour 563 mots (54 %).
 - **Justification** : le relais tombe sur le pivot du récit, entre ce que nous avons construit et ce que le test nous a appris. Aucune partie n'est coupée. B présente la v2 de bout en bout, et la conclusion en découle.
 - **Alternatives écartées** :

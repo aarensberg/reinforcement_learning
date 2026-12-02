@@ -7,23 +7,21 @@ en français.
 
 Deux orateurs, un seul relais, entre les slides 7 et 8 :
 
-- **Orateur A, slides 1 à 7 (4 min 05 s)** : le cadre, l'agent et l'optimisation v1, jusqu'au choix figé.
-- **Orateur B, slides 8 à 14 (5 min 00 s)** : le verdict du test, son diagnostic, la v2, le bilan et la conclusion.
-
-Remplacer A et B par vos prénoms.
+- **Alessandro, slides 1 à 7 (4 min 05 s)** : le cadre, l'agent et l'optimisation v1, jusqu'au choix figé.
+- **Thomas, slides 8 à 14 (5 min 00 s)** : le verdict du test, son diagnostic, la v2, le bilan et la conclusion.
 
 ## 1 · Apprendre le marché, ou apprendre le régime ? — 15 s
 
-**Orateur A**
+**Alessandro**
 
 **Idée principale :** la question qui structure tout le projet.
 
-1. Se présenter, présenter B. Nous avons entraîné un agent DQN à trader le bitcoin heure par heure.
+1. Se présenter, présenter Thomas. Nous avons entraîné un agent DQN à trader le bitcoin heure par heure.
 2. La vraie question s'est révélée être : apprend-il le marché, ou seulement le régime dans lequel on l'a entraîné ?
 
 ## 2 · Un an pour apprendre, un mois imposé pour juger — 35 s
 
-**Orateur A**
+**Alessandro**
 
 **Idée principale :** le cadre imposé, et une année d'entraînement baissière.
 
@@ -35,7 +33,7 @@ Remplacer A et B par vos prénoms.
 
 ## 3 · DQN, codé à la main — 45 s
 
-**Orateur A**
+**Alessandro**
 
 **Idée principale :** DQN est adapté au problème, et nous l'avons implémenté nous-mêmes, sans bibliothèque de RL.
 
@@ -47,7 +45,7 @@ Remplacer A et B par vos prénoms.
 
 ## 4 · Le signal était noyé dans l'échelle — 40 s
 
-**Orateur A**
+**Alessandro**
 
 **Idée principale :** premier diagnostic, premier succès : mettre à l'échelle entrées et cibles.
 
@@ -58,7 +56,7 @@ Remplacer A et B par vos prénoms.
 
 ## 5 · Cinq variantes, aucune ne sort du bruit — 25 s
 
-**Orateur A**
+**Alessandro**
 
 **Idée principale :** échec instructif : à 5 seeds, le bruit domine les écarts entre configurations.
 
@@ -68,7 +66,7 @@ Remplacer A et B par vos prénoms.
 
 ## 6 · L'agent apprend son année par cœur — 50 s
 
-**Orateur A**
+**Alessandro**
 
 **Idée principale :** le vrai problème est la mémorisation ; trois remèdes, trois verdicts.
 
@@ -80,7 +78,7 @@ Remplacer A et B par vos prénoms.
 
 ## 7 · Pénaliser la rotation : moins de trades, pic à 0.10 % — 35 s
 
-**Orateur A**
+**Alessandro**
 
 **Idée principale :** la pénalité réduit les trades à chaque palier, et définit la finale v1.
 
@@ -88,11 +86,11 @@ Remplacer A et B par vos prénoms.
 2. Les trades fondent : de 636 à 22. La validation reste dans le bruit à 0.02 %, monte jusqu'à 0.10 % ; à 0.20 %, l'agent devient inerte. [results/summary.csv]
 3. Retenue : 0.10 %, confirmée sur 10 seeds ; +11.7 % en validation, contre −7.2 % pour la baseline.
 4. La règle de choix était écrite avant ces résultats. [LOG E10, E13]
-5. Relais : « Il ne restait plus qu'à passer le test. » B prend la parole.
+5. Relais : « Il ne restait plus qu'à passer le test. » Thomas prend la parole.
 
 ## 8 · Le verdict du test — 35 s
 
-**Orateur B** (relais)
+**Thomas** (relais)
 
 **Idée principale :** sur le test, l'amélioration s'effondre.
 
@@ -103,7 +101,7 @@ Remplacer A et B par vos prénoms.
 
 ## 9 · La validation récompensait le régime — 40 s
 
-**Orateur B**
+**Thomas**
 
 **Idée principale :** la validation unique mesurait la cohérence avec le régime d'entraînement, pas la généralisation.
 
@@ -114,7 +112,7 @@ Remplacer A et B par vos prénoms.
 
 ## 10 · v2 : juger sur dix régimes, avec des règles écrites avant — 45 s
 
-**Orateur B**
+**Thomas**
 
 **Idée principale :** changer de protocole plutôt que de configuration.
 
@@ -126,7 +124,7 @@ Remplacer A et B par vos prénoms.
 
 ## 11 · Symétriser : le biais systématique disparaît — 45 s
 
-**Orateur B**
+**Thomas**
 
 **Idée principale :** des mécanismes symétriques suppriment le biais directionnel systématique ; c'est le succès de la v2.
 
@@ -137,7 +135,7 @@ Remplacer A et B par vos prénoms.
 
 ## 12 · …mais aucune capacité de timing — 40 s
 
-**Orateur B**
+**Thomas**
 
 **Idée principale :** échec central, démontré : l'agent v2 n'anticipe pas la direction.
 
@@ -148,7 +146,7 @@ Remplacer A et B par vos prénoms.
 
 ## 13 · Sur données jamais vues : le risque baisse, le rendement non — 50 s
 
-**Orateur B**
+**Thomas**
 
 **Idée principale :** les deux contrôles vierges confirment le bilan : biais et risque oui, rendement non.
 
@@ -161,7 +159,7 @@ Remplacer A et B par vos prénoms.
 
 ## 14 · Deux boucles d'apprentissage — 45 s
 
-**Orateur B**
+**Thomas**
 
 **Idée principale :** l'agent n'est pas le seul à surapprendre : nous aussi, et cela se corrige de la même façon.
 
